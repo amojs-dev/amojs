@@ -6,6 +6,11 @@
  * `import { html [as X] } from '@amojs.dev/core'` are ours; any other `html`
  * (lit-html, a local helper, …) is left untouched.
  *
+ * The one way to widen that is to NAME a second module (`TagSource`): a
+ * project that reaches the tags through a module of its own — a re-export, or
+ * a tag that draws the same templates some other way — says so, and the rule
+ * stays what it was: found by the import statement, never guessed.
+ *
  * Known v0.2 limitation (documented, acceptable): local shadowing of the
  * imported name inside inner scopes is not tracked yet.
  */
@@ -37,23 +42,53 @@ export interface DetectedTemplate {
 }
 
 /**
- * Parse a JS module and return every `html\`…\`` owned by amojs.
- * Returns [] fast when the module doesn't import from '@amojs.dev/core'.
+ * A second module the tags may be imported from, besides '@amojs.dev/core'.
+ *
+ * `from` is compared with the import statement's specifier AS WRITTEN — the
+ * compiler resolves no paths. A bare or aliased specifier (`'#ui'`) is the same
+ * in every file; a relative one is not, so a caller that compiles file by file
+ * passes each file's own spelling of it.
  */
-export function detectTemplates(source: string): DetectedTemplate[] {
+export interface TagSource {
+  /** the import specifier, e.g. `'./html.js'` */
+  from: string;
+  /** the export that is the html tag (default: `'html'`) */
+  html?: string;
+  /** the export that is the svg tag (default: `'svg'`) */
+  svg?: string;
+}
+
+const CORE = '@amojs.dev/core';
+
+/**
+ * The exports of module `from` that are tags: export name → is it the svg tag?
+ * Null for a module that holds none of ours. (Shared with codegen.)
+ */
+export function tagExports(from: unknown, tags?: TagSource): Map<string, boolean> | null {
+  if (from === CORE) return new Map([['html', false], ['svg', true]]);
+  if (tags && from === tags.from) {
+    return new Map([[tags.html ?? 'html', false], [tags.svg ?? 'svg', true]]);
+  }
+  return null;
+}
+
+/**
+ * Parse a JS module and return every `html\`…\`` owned by amojs.
+ * Returns [] fast when the module doesn't import a tag — from
+ * '@amojs.dev/core', or from the module `from` names.
+ */
+export function detectTemplates(source: string, from?: TagSource): DetectedTemplate[] {
   const ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module' });
 
   const tags = new Map<string, boolean>(); // local name → is it the svg tag?
   for (const node of ast.body) {
     if (node.type !== 'ImportDeclaration') continue;
-    if (node.source.value !== '@amojs.dev/core') continue;
+    const exported = tagExports(node.source.value, from);
+    if (!exported) continue;
     for (const spec of node.specifiers) {
-      if (
-        spec.type === 'ImportSpecifier' &&
-        spec.imported.type === 'Identifier' &&
-        (spec.imported.name === 'html' || spec.imported.name === 'svg')
-      ) {
-        tags.set(spec.local.name, spec.imported.name === 'svg');
+      if (spec.type === 'ImportSpecifier' && spec.imported.type === 'Identifier') {
+        const svg = exported.get(spec.imported.name);
+        if (svg !== undefined) tags.set(spec.local.name, svg);
       }
     }
   }

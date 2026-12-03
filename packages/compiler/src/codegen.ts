@@ -18,8 +18,8 @@
 import { parse } from 'acorn';
 import MagicString from 'magic-string';
 import type { SourceMap } from 'magic-string';
-import { detectTemplates, walk } from './detect.js';
-import type { AnyNode } from './detect.js';
+import { detectTemplates, tagExports, walk } from './detect.js';
+import type { AnyNode, TagSource } from './detect.js';
 import { parseTemplate, TemplateError } from './template.js';
 import type { TemplateIR } from './ir.js';
 import { generateServer, SSR_PREAMBLE } from './codegen-ssr.js';
@@ -36,6 +36,14 @@ export interface CompileOptions {
    * Server output runs on node; it is a build intermediate, not shipped code.
    */
   target?: 'dom' | 'server';
+  /**
+   * A second module the tags may be imported from, besides '@amojs.dev/core':
+   * templates under `import { html } from './html.js'` compile exactly like
+   * core's own, and the tag leaves that import the same way. For a project
+   * that reaches the tags through a module of its own.
+   * @default none — only '@amojs.dev/core' is looked at
+   */
+  tags?: TagSource;
   /**
    * The source map's `sources[0]` — the module's file name as the consumer
    * wants it spelled (usually relative to where the map will sit).
@@ -56,6 +64,13 @@ export interface CompileResult {
   code: string;
   /** a v3 source map; null when the module owned no template and came back untouched */
   map: SourceMap | null;
+  /**
+   * How many templates were compiled, nested ones included. 0 is the module
+   * that came back untouched — a caller that EXPECTED templates in it (it
+   * names `tags`, and the import was spelled another way) reads it here
+   * instead of comparing strings.
+   */
+  templates: number;
 }
 
 /** source in, compiled source out — the compiler as a string function */
@@ -71,28 +86,31 @@ export function compileModule(source: string, opts: CompileOptions = {}): string
  */
 export function compile(source: string, opts: CompileOptions = {}): CompileResult {
   const target = opts.target ?? 'dom';
-  const templates = detectTemplates(source);
-  if (templates.length === 0) return { code: source, map: null };
+  const templates = detectTemplates(source, opts.tags);
+  if (templates.length === 0) return { code: source, map: null, templates: 0 };
 
   // insertion point for the helper import + hoisted templates:
   // right after the last original import statement
   const ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module' });
   let importEnd = 0;
   let coreImport: AnyNode | null = null;
+  let namedImport: AnyNode | null = null; // the tags' import from the module `opts.tags` names
   for (const node of ast.body) {
     if (node.type !== 'ImportDeclaration') continue;
     importEnd = node.end;
     const decl = node as unknown as AnyNode;
+    const tags = tagExports(decl.source.value, opts.tags);
     if (
-      decl.source.value === '@amojs.dev/core' &&
+      tags &&
       decl.specifiers.some(
         (s: AnyNode) =>
           s.type === 'ImportSpecifier' &&
           s.imported.type === 'Identifier' &&
-          PARSER_TAGS.has(s.imported.name),
+          tags.has(s.imported.name),
       )
     ) {
-      coreImport = decl;
+      if (decl.source.value === '@amojs.dev/core') coreImport = decl;
+      else namedImport = decl;
     }
   }
 
@@ -134,16 +152,24 @@ export function compile(source: string, opts: CompileOptions = {}): CompileResul
   }
 
   // strip `html` from the core import when nothing references it anymore —
-  // a compiled module must not pull the template parser in raw-ESM setups
-  if (coreImport) {
-    const htmlSpecs: AnyNode[] = coreImport.specifiers.filter(
+  // a compiled module must not pull the template parser in raw-ESM setups.
+  // The named module's import loses its tag the same way: left in, it would
+  // keep that module in every bundle for a tag nothing calls
+  const tagImports = [coreImport, namedImport].flatMap((decl) => {
+    if (!decl) return [];
+    const tags = tagExports(decl.source.value, opts.tags) as Map<string, boolean>;
+    const htmlSpecs: AnyNode[] = decl.specifiers.filter(
       (s: AnyNode) =>
         s.type === 'ImportSpecifier' &&
         s.imported.type === 'Identifier' &&
-        PARSER_TAGS.has(s.imported.name),
+        tags.has(s.imported.name),
     );
+    return [{ tagImport: decl, tags, htmlSpecs }];
+  });
+  for (const { tagImport, tags, htmlSpecs } of tagImports) {
     const exclude = new Set<number>();
-    for (const s of htmlSpecs) {
+    // of BOTH imports: `html as h` in one must not read as a use of the other's `html`
+    for (const s of tagImports.flatMap((i) => i.htmlSpecs)) {
       exclude.add(s.local.start);
       exclude.add(s.imported.start);
     }
@@ -156,17 +182,23 @@ export function compile(source: string, opts: CompileOptions = {}): CompileResul
       }
     });
     const removable = htmlSpecs.filter((s) => !stillUsed.has(s.local.name));
-    const allNamed = coreImport.specifiers.every(
+    const allNamed = tagImport.specifiers.every(
       (s: AnyNode) => s.type === 'ImportSpecifier',
     );
     if (removable.length > 0 && allNamed) {
-      const keep: AnyNode[] = coreImport.specifiers.filter(
+      const keep: AnyNode[] = tagImport.specifiers.filter(
         (s: AnyNode) => !removable.includes(s),
       );
       // parser-free import → the '/runtime' entry: raw ESM has no
-      // tree-shaking, and the package root statically pulls html.js in
-      const keepsHtml = keep.some((s: AnyNode) => PARSER_TAGS.has(s.imported.name));
-      const from = keepsHtml ? '@amojs.dev/core' : '@amojs.dev/core/runtime';
+      // tree-shaking, and the package root statically pulls html.js in.
+      // The named module has no such twin — its specifier stays as written
+      const keepsHtml = keep.some((s: AnyNode) => tags.has(s.imported.name));
+      const from =
+        tagImport === namedImport
+          ? (tagImport.source.raw as string)
+          : keepsHtml
+            ? "'@amojs.dev/core'"
+            : "'@amojs.dev/core/runtime'";
       const text = keep.length
         ? `import { ${keep
             .map((s) =>
@@ -174,10 +206,10 @@ export function compile(source: string, opts: CompileOptions = {}): CompileResul
                 ? s.local.name
                 : `${s.imported.name} as ${s.local.name}`,
             )
-            .join(', ')} } from '${from}';`
+            .join(', ')} } from ${from};`
         : '';
-      if (text) s.overwrite(coreImport.start, coreImport.end, text);
-      else s.remove(coreImport.start, coreImport.end);
+      if (text) s.overwrite(tagImport.start, tagImport.end, text);
+      else s.remove(tagImport.start, tagImport.end);
     }
   }
 
@@ -232,7 +264,7 @@ export function compile(source: string, opts: CompileOptions = {}): CompileResul
     hires: 'boundary',
   });
   if (opts.sourcesContent !== undefined) map.sourcesContent = [opts.sourcesContent];
-  return { code: s.toString(), map };
+  return { code: s.toString(), map, templates: templates.length };
 }
 
 interface Generated {

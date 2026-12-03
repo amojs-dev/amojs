@@ -156,6 +156,7 @@ export async function buildDir(
         try {
           ({ code: out, map } = compile(source, {
             target: opts.target,
+            tags: opts.tags,
             // sources[0] is relative to the map's own location, like every bundler writes it
             filename: relative(dirname(dest), src).split(sep).join('/'),
             sourcesContent: raw, // the .ts the user wrote, not its stripped twin

@@ -66,3 +66,52 @@ test('finds multiple templates, including one nested inside a hole', () => {
 test('a file with no amojs import returns [] fast', () => {
   expect(detectTemplates('export const n = 1;')).toEqual([]);
 });
+
+test('a named module is a second home of the tags — only when the caller names it', () => {
+  const src = [
+    `import { html } from './html.js';`,
+    'export const a = html`<p>${x}</p>`;',
+  ].join('\n');
+  expect(detectTemplates(src)).toHaveLength(0);
+  expect(detectTemplates(src, { from: './html.js' })).toHaveLength(1);
+  // compared as written: the compiler resolves no paths, so another spelling
+  // of the same file is another module to it
+  expect(detectTemplates(src, { from: '../html.js' })).toHaveLength(0);
+});
+
+test('a named module: aliases are tracked, and both tags are found under their default names', () => {
+  const src = [
+    `import { html as h, svg } from '#ui';`,
+    'export const a = h`<i>t</i>`;',
+    'export const b = svg`<circle r="1"/>`;',
+  ].join('\n');
+  const found = detectTemplates(src, { from: '#ui' });
+  expect(found.map((f) => [f.tag, f.svg])).toEqual([
+    ['h', false],
+    ['svg', true],
+  ]);
+});
+
+test('a named module may export its tags under names of its own', () => {
+  const src = [
+    `import { markup, vector, html } from '#ui';`,
+    'export const a = markup`<i>t</i>`;',
+    'export const b = vector`<circle r="1"/>`;',
+    'export const c = html`<b>not a tag of that module</b>`;',
+  ].join('\n');
+  const found = detectTemplates(src, { from: '#ui', html: 'markup', svg: 'vector' });
+  expect(found.map((f) => [f.tag, f.svg])).toEqual([
+    ['markup', false],
+    ['vector', true],
+  ]);
+});
+
+test('naming a module takes nothing from core: both homes are read in one file', () => {
+  const src = [
+    `import { html } from '@amojs.dev/core';`,
+    `import { html as mine } from './html.js';`,
+    'export const a = html`<p>core</p>`;',
+    'export const b = mine`<p>named</p>`;',
+  ].join('\n');
+  expect(detectTemplates(src, { from: './html.js' })).toHaveLength(2);
+});
