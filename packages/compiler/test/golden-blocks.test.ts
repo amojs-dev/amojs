@@ -95,3 +95,48 @@ test('GOLDEN keyed list: raw and compiled behave identically', async () => {
     [],
   ]);
 });
+
+const WHEN = [
+  "import { signal, html, when } from '@amojs.dev/core';",
+  "export { flushSync } from '@amojs.dev/core';",
+  'export function App() {',
+  '  const unread = signal(2);',
+  '  const el = html`<p>${when(() => unread.value > 0, () => html`<b>${unread} unread</b>`, () => html`<i>all read</i>`)}</p>`;',
+  '  return { el, set: (v) => (unread.value = v) };',
+  '}',
+].join('\n');
+
+async function runWhen(src: string) {
+  const mod = await load(src);
+  const { el, set } = mod.App();
+  document.body.append(el);
+  const out: unknown[] = [el.innerHTML];
+  const kept = el.querySelector('b');
+  set(1); // still unread: the branch must be the same node, updated in place
+  mod.flushSync();
+  out.push(el.innerHTML, el.querySelector('b') === kept);
+  set(0);
+  mod.flushSync();
+  out.push(el.innerHTML);
+  set(7);
+  mod.flushSync();
+  out.push(el.innerHTML, el.querySelector('b') === kept);
+  return out;
+}
+
+test('GOLDEN when(): raw and compiled behave identically — the branch keeps its node', async () => {
+  const compiled = compileModule(WHEN);
+  expect(compiled).not.toContain('html`');
+  expect(compiled).toContain("import { signal, when } from '@amojs.dev/core/runtime';");
+  const raw = await runWhen(WHEN);
+  const cmp = await runWhen(compiled);
+  expect(cmp).toEqual(raw);
+  expect(raw).toEqual([
+    '<b>2 unread</b>',
+    '<b>1 unread</b>',
+    true,
+    '<i>all read</i>',
+    '<b>7 unread</b>',
+    false,
+  ]);
+});

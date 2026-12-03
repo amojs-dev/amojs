@@ -17,4 +17,4 @@ export {
 } from './signal.js';
 export { html, svg } from './html.js';
 export { mount } from './mount.js';
-export { each } from './each.js';
+export { each, when } from './each.js';
