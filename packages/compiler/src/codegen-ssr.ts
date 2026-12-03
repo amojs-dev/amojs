@@ -26,7 +26,15 @@
  * Hole semantics mirror bind.js evaluated ONCE:
  *   signal → .value · function → call · else → the value itself
  *   child: template result → spliced raw · array → members must be template
- *          results · else → escaped text (null/undefined/false → '')
+ *          results with ONE root element (null/undefined/false members render
+ *          nothing) · else → escaped text (null/undefined/false → '')
+ *
+ * The list rule needs the one DOM fact bind.js reads: is this member a
+ * fragment? A string cannot say, so a template the DOM backend hands back as
+ * a fragment (several roots, or a hole or text at root level) evaluates to a
+ * result that carries `nodeType: 11` — and an array, or each(), refuses it
+ * here with the words the browser uses. Without it the server drew what the
+ * browser throws on.
  *   attr:  null/undefined/false → omitted · true → name="" · else → string
  *   event: evaluated for the same non-function throw, emits nothing
  *
@@ -55,13 +63,15 @@ const _$ea = (s) =>
 const _$txt = (v) => (v == null || v === false ? '' : String(v));
 const _$u = (v) => (_$is(v) ? v.value : typeof v === 'function' ? v() : v);
 const _$h = (h) => ({ __amoHtml: h, toString: () => h });
+const _$f = (h) => ({ __amoHtml: h, nodeType: 11, toString: () => h });
 const _$c = (v) => {
   v = _$u(v);
   if (v && typeof v.__amoHtml === 'string') return v.__amoHtml;
   if (Array.isArray(v))
     return v
       .map((n) => {
-        if (!n || typeof n.__amoHtml !== 'string')
+        if (n == null || n === false) return '';
+        if (typeof n.__amoHtml !== 'string' || n.nodeType === 11)
           throw new Error('amo: array holes take non-fragment nodes only');
         return n.__amoHtml;
       })
@@ -109,9 +119,10 @@ export function generateServer(
   // mirror the DOM backend's static unwrap: a single root element is all the
   // caller ever receives, so root-level whitespace must not reach the output
   const rootChildHole = ir.holes.some((h) => h.kind === 'child' && h.path.length === 1);
+  const single = ir.singleRootIndex !== null && !rootChildHole;
   let html = ir.html;
   let base = 0;
-  if (ir.singleRootIndex !== null && !rootChildHole) {
+  if (single) {
     const start = html.search(/\S/);
     if (start > 0) base = start;
     html = html.slice(base, html.replace(/\s+$/, '').length);
@@ -170,5 +181,6 @@ export function generateServer(
   if (cursor < html.length) parts.push(JSON.stringify(html.slice(cursor)));
   if (parts.length === 0) parts.push('""');
 
-  return `_$h(${parts.join(' + ')})`;
+  // what the DOM backend returns as a fragment says so — the list rule reads it
+  return `${single ? '_$h' : '_$f'}(${parts.join(' + ')})`;
 }

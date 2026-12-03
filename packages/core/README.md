@@ -9,7 +9,7 @@ bundler, and no configuration. No virtual DOM, no re-render-and-diff, and zero
 runtime dependencies.
 
 A complete compiled counter app — runtime included, minified and gzipped —
-is **2034 bytes**, under 2 KB.
+is **2041 bytes**, under 2 KB.
 
 > **Pre-1.0.** This is published so the name is claimed and tooling can depend
 > on a real version. The core is well tested and the size and correctness gates
@@ -97,13 +97,20 @@ Rows are rendered once per key and *moved*, never rebuilt — reconciliation is
 move-minimal via a longest-increasing-subsequence pass (a swap costs 2 moves, a
 reverse costs n−1, a rotate costs 1).
 
+A hole also takes a plain array — `${items.map(Item)}`. Every member is one
+element: a template with exactly one root. `null`, `undefined` and `false`
+members render nothing, as they do for a lone child, so `cond && html\`…\``
+works inside a list. Anything else — text, or a template with several roots —
+throws, with the same words in the browser and on the server, and at build
+time when the member is written out in the array itself.
+
 ## Why it is this small
 
 | gate (enforced in CI) | measured | budget |
 |---|---|---|
-| compiled counter app, all-in (bundle + min + gz) | **2034 B** | ≤ 2048 B |
-| runtime minus template parser, bundled | 2614 B | ≤ 2624 B |
-| no-build app, template parser included | 4232 B | ≤ 4288 B |
+| compiled counter app, all-in (bundle + min + gz) | **2041 B** | ≤ 2048 B |
+| runtime minus template parser, bundled | 2622 B | ≤ 2624 B |
+| no-build app, template parser included | 4245 B | ≤ 4288 B |
 | compiled bytes ÷ hand-written vanilla bytes | **1.090** | ≤ 1.10 |
 
 That last row is the point of the project. Compiled AmoJS output costs under

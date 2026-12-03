@@ -66,3 +66,19 @@ test('finds multiple templates, including one nested inside a hole', () => {
 test('a file with no amojs import returns [] fast', () => {
   expect(detectTemplates('export const n = 1;')).toEqual([]);
 });
+
+test('a template written as a member of an array hole is marked — and only that one', () => {
+  const src = [
+    `import { html } from '@amojs.dev/core';`,
+    'const a = html`<ul>${[html`<li>in</li>`, x]}${() => [html`<li>fn</li>`]}${html`<li>lone</li>`}</ul>`;',
+    'const b = [html`<p>an array that is no hole</p>`];',
+  ].join('\n');
+  const marked = detectTemplates(src).map((f) => [f.strings.join('|'), f.inList]);
+  expect(marked).toEqual([
+    ['<ul>|||</ul>', false],
+    ['<li>in</li>', true],
+    ['<li>fn</li>', true],
+    ['<li>lone</li>', false],
+    ['<p>an array that is no hole</p>', false],
+  ]);
+});

@@ -112,6 +112,26 @@ export function parseTemplate(
   return new Parser(strings, opts.svg === true).parse();
 }
 
+/**
+ * The list rule, applied where a member is written out in the array itself:
+ * `${[html\`<dt>a</dt><dd>b</dd>\`]}`.
+ *
+ * An array hole takes non-fragment nodes only (bind.js — a fragment melts on
+ * insertion and has no identity to reconcile by), and both backends refuse one
+ * at run time with the same words. A member whose shape is in the source can
+ * be refused before anything runs — the static form of the runtime's unwrap
+ * decision: one root element, no hole and no text beside it.
+ */
+export function checkListMember(ir: TemplateIR): void {
+  if (ir.singleRootIndex === null || ir.holes.some((h) => h.kind === 'child' && h.path.length === 1)) {
+    throw new TemplateError(
+      'array holes take non-fragment nodes only — a member of a list needs exactly one root element',
+      0,
+      0,
+    );
+  }
+}
+
 class Parser {
   private html = '';
   private holes: Hole[] = [];

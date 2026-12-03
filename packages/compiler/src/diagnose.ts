@@ -19,7 +19,7 @@
  */
 
 import { detectTemplates } from './detect.js';
-import { parseTemplate, TemplateError } from './template.js';
+import { checkListMember, parseTemplate, TemplateError } from './template.js';
 
 export interface Diagnostic {
   /** the bare message, e.g. `unclosed <div>` */
@@ -78,6 +78,8 @@ export interface TemplateSpan {
   strings: string[];
   /** source offsets of each static part, aligned index-for-index with `strings` */
   quasis: { start: number; end: number }[];
+  /** written out as a member of an array hole — it must then have one root element */
+  inList?: boolean;
 }
 
 /**
@@ -89,7 +91,8 @@ export interface TemplateSpan {
  */
 export function diagnoseTemplate(source: string, t: TemplateSpan): Diagnostic | undefined {
   try {
-    parseTemplate(t.strings, { svg: t.svg === true });
+    const ir = parseTemplate(t.strings, { svg: t.svg === true });
+    if (t.inList) checkListMember(ir);
     return undefined;
   } catch (err) {
     if (!(err instanceof TemplateError)) throw err; // a real bug, not a template

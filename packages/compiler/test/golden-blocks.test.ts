@@ -95,3 +95,59 @@ test('GOLDEN keyed list: raw and compiled behave identically', async () => {
     [],
   ]);
 });
+
+const MEMBERS = [
+  "import { signal, html } from '@amojs.dev/core';",
+  "export { flushSync } from '@amojs.dev/core';",
+  'export function App() {',
+  '  const items = signal([1, 2, 3]);',
+  '  const odd = signal(true);',
+  '  const extra = signal(null);',
+  '  const el = html`<ul>${() => [...items.value.map((n) => (n % 2 === 1) === odd.value && html`<li>${String(n)}</li>`), extra.value]}${[null, undefined, false]}</ul>`;',
+  '  return {',
+  '    el,',
+  '    set: (v) => (items.value = v),',
+  '    flip: () => (odd.value = !odd.value),',
+  '    pair: () => (extra.value = html`<li>a</li><li>b</li>`),',
+  '  };',
+  '}',
+].join('\n');
+
+async function runMembers(src: string) {
+  const mod = await load(src);
+  const { el, set, flip, pair } = mod.App();
+  document.body.append(el);
+  const out: unknown[] = [el.innerHTML];
+  flip();
+  mod.flushSync();
+  out.push(el.innerHTML);
+  set([2, 4, 5]);
+  mod.flushSync();
+  out.push(el.innerHTML);
+  pair(); // a member with two roots is a fragment: no single node to move
+  out.push(
+    (() => {
+      try {
+        mod.flushSync();
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return '';
+    })(),
+  );
+  return out;
+}
+
+test('GOLDEN list members: raw and compiled draw an empty member as nothing, and refuse a fragment alike', async () => {
+  const compiled = compileModule(MEMBERS);
+  expect(compiled).not.toContain('html`');
+  const raw = await runMembers(MEMBERS);
+  const cmp = await runMembers(compiled);
+  expect(cmp).toEqual(raw);
+  expect(raw).toEqual([
+    '<li>1</li><li>3</li>',
+    '<li>2</li>',
+    '<li>2</li><li>4</li>',
+    'amo: array holes take non-fragment nodes only',
+  ]);
+});
