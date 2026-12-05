@@ -33,6 +33,7 @@ export const RUNTIME_FILES = [
   'list.js',
   'each.js',
   'compiled.js',
+  'resume.js',
   'html.js',
   'mount.js',
   'runtime.js',
@@ -165,6 +166,8 @@ export async function ejectDir(
     const out = source
       .replaceAll('"@amojs.dev/core/compiled"', `"${prefix}/compiled.js"`)
       .replaceAll("'@amojs.dev/core/compiled'", `'${prefix}/compiled.js'`)
+      .replaceAll('"@amojs.dev/core/resume"', `"${prefix}/resume.js"`)
+      .replaceAll("'@amojs.dev/core/resume'", `'${prefix}/resume.js'`)
       .replaceAll('"@amojs.dev/core/runtime"', `"${prefix}/runtime.js"`)
       .replaceAll("'@amojs.dev/core/runtime'", `'${prefix}/runtime.js'`)
       .replaceAll('"@amojs.dev/core"', `"${prefix}/index.js"`)

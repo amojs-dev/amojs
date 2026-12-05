@@ -161,6 +161,12 @@ helper or a computed.
 Subpath entries for compiled and ejected output, which never load the template
 parser: `@amojs.dev/core/runtime` and `@amojs.dev/core/compiled`.
 
+One opt-in entry, loaded by nothing else: `@amojs.dev/core/resume`.
+`resume(root, names?)` binds signals to markup a server already drew as a
+string — each spot marked `data-amo="name"` (its text) or
+`data-amo="name:attr"` (an attribute) — without building or writing anything
+until a signal changes. See [RESUME-DESIGN.md](../../RESUME-DESIGN.md).
+
 ## One request instead of seven
 
 Raw ESM has no bundler, so an import chain *is* the network cost: loading the

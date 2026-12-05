@@ -23,7 +23,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { buildBundles } from '../scripts/bundle.mjs';
 
 const HERE = import.meta.url.startsWith('file:')
@@ -94,4 +94,32 @@ test('the shipped browser bundles are within budget', async () => {
   // informational: the mixed shape (raw html`` AND compiled templates)
   const union = await perFileSum([...new Set([...NO_BUILD, ...COMPILED])]);
   console.log(`[size] mixed shape, every file (not gated): ${union} B min+gz`);
+});
+
+/**
+ * resume() is opt-in: no shape above loads it, so their numbers are the same
+ * with or without it. Gated on its own — the file, and the smallest island
+ * built on it (resume + signals, one bundle) — so it stays a small thing to
+ * add, not a second runtime.
+ */
+// 2026-12-04: measured 628 B and 1721 B
+test('resume — the file ≤ 640 B, an island on it (resume + signals, bundled) ≤ 1760 B min+gz', async () => {
+  const file = await perFileSum(['resume.js']);
+  console.log(`[size] resume.js: ${file} B min+gz (budget 640)`);
+  expect(file).toBeLessThanOrEqual(640);
+
+  const island = await build({
+    stdin: {
+      contents: "export { resume } from './resume.js';\nexport { signal, effect } from './signal.js';\n",
+      resolveDir: SRC,
+      loader: 'js',
+    },
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    write: false,
+  });
+  const bytes = gz(island.outputFiles[0].text);
+  console.log(`[size] an island on resume, bundled: ${bytes} B min+gz (budget 1760)`);
+  expect(bytes).toBeLessThanOrEqual(1760);
 });
