@@ -164,3 +164,9 @@ test('diagnoseTemplate returns undefined for a legal template', () => {
   };
   expect(diagnoseTemplate(src, found)).toBeUndefined();
 });
+
+test('a named tag module is judged like core — when the caller names it', () => {
+  const src = "import { html } from '#ui';\nconst el = html`<div><p>hi</div>`;";
+  expect(diagnose(src)).toEqual([]);
+  expect(diagnose(src, { from: '#ui' }).map((d) => d.message)).toEqual(['unclosed <p>']);
+});

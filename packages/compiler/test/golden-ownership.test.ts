@@ -79,3 +79,47 @@ test('GOLDEN imported component: raw and compiled behave identically, zero leaks
   ]);
   expect(raw.subsAfterUnmount).toBe(0); // the unmounted component left nothing behind
 });
+
+/* ------------------------------------------------------------------ */
+
+/* A project that reaches the tag through a module of its own. Raw, that module
+   hands core's tag on; compiled with `tags`, no template is left to call it
+   and the import of it is gone — so the two runs must still agree. */
+const UI = "export { html } from '@amojs.dev/core';";
+
+const SCORE = [
+  "import { signal } from '@amojs.dev/core';",
+  "import { html } from './ui.mjs';",
+  "export { flushSync } from '@amojs.dev/core';",
+  'export function make() {',
+  '  const points = signal(5);',
+  '  const el = html`<p class="score">${() => (points.value > 9 ? html`<b>${points}</b>` : points.value)} points</p>`;',
+  '  return { el, points };',
+  '}',
+].join('\n');
+
+async function runScore(files: Record<string, string>) {
+  const mod = await loadModules(files, 'main.mjs');
+  const { el, points } = mod.make();
+  document.body.append(el);
+  const snaps = [el.outerHTML];
+  points.value = 12;
+  mod.flushSync();
+  snaps.push(el.outerHTML);
+  return snaps;
+}
+
+test('GOLDEN named tag module: raw and compiled behave identically', async () => {
+  expect(compileModule(SCORE)).toBe(SCORE); // not named → not ours
+  const compiled = compileModule(SCORE, { tags: { from: './ui.mjs' } });
+  expect(compiled).not.toContain('html`');
+  expect(compiled).not.toContain('./ui.mjs');
+
+  const raw = await runScore({ 'ui.mjs': UI, 'main.mjs': SCORE });
+  const cmp = await runScore({ 'main.mjs': compiled }); // ui.mjs is not even written
+  expect(cmp).toEqual(raw);
+  expect(raw).toEqual([
+    '<p class="score">5 points</p>',
+    '<p class="score"><b>12</b> points</p>',
+  ]);
+});

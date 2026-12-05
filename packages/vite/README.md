@@ -36,7 +36,8 @@ would be a worse rollup.
 | option | default | |
 |---|---|---|
 | `target` | `'dom'` | `'server'` emits string concatenation for rendering on node. Use it in a **separate** SSR build — never for browser output. |
-| `include` | `/\.(?:m?js\|ts)$/` | Which ids to compile. Files with no `@amojs.dev/core` import pass through untouched anyway, so this is a cost filter. |
+| `tags` | none | A second module the tags are imported from, besides `@amojs.dev/core` — `{ from: '#ui' }`, the compiler's own option. The specifier is compared as written, so name an alias or a package, not a relative path. |
+| `include` | `/\.(?:m?js\|ts)$/` | Which ids to compile. Files that import no tag (from `@amojs.dev/core`, or the `tags` module) pass through untouched anyway, so this is a cost filter. |
 | `skipNodeModules` | `true` | Dependencies ship compiled already. |
 
 ## Two things to know

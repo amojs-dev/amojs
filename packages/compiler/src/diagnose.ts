@@ -19,6 +19,7 @@
  */
 
 import { detectTemplates } from './detect.js';
+import type { TagSource } from './detect.js';
 import { parseTemplate, TemplateError } from './template.js';
 
 export interface Diagnostic {
@@ -49,11 +50,14 @@ export interface Diagnostic {
  * Returns [] for a file that does not import amojs, and [] for a file that is
  * not valid JavaScript: acorn cannot parse it, but the editor's own JS/TS
  * support already reports syntax errors and duplicating them is noise.
+ *
+ * @param tags the second module the project's build names for its tags
+ *   (`CompileOptions.tags`), so the editor judges the files the build compiles
  */
-export function diagnose(source: string): Diagnostic[] {
+export function diagnose(source: string, tags?: TagSource): Diagnostic[] {
   let templates;
   try {
-    templates = detectTemplates(source);
+    templates = detectTemplates(source, tags);
   } catch {
     return []; // not parseable as a module — not our error to report
   }

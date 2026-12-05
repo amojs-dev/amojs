@@ -15,6 +15,7 @@
 
 import type { Plugin } from 'vite';
 import { compile } from '@amojs.dev/compiler';
+import type { TagSource } from '@amojs.dev/compiler';
 
 export interface AmoPluginOptions {
   /**
@@ -24,8 +25,17 @@ export interface AmoPluginOptions {
    */
   target?: 'dom' | 'server';
   /**
-   * Which module ids to compile. Files without an `@amojs.dev/core` import pass
-   * through untouched regardless, so this is a cost filter, not a correctness one.
+   * A second module the tags may be imported from, besides `@amojs.dev/core` —
+   * the compiler's `tags` option, handed through. The specifier is compared as
+   * written, so name one that reads the same in every file: an alias or a
+   * package, not a relative path.
+   * @default none
+   */
+  tags?: TagSource;
+  /**
+   * Which module ids to compile. Files that import no tag — from `@amojs.dev/core`,
+   * or the `tags` module — pass through untouched regardless, so this is a cost
+   * filter, not a correctness one.
    * @default /\.(?:m?js|ts)$/
    */
   include?: RegExp;
@@ -51,7 +61,7 @@ export default function amo(options: AmoPluginOptions = {}): Plugin {
 
       let out: ReturnType<typeof compile>;
       try {
-        out = compile(code, { target, filename: file });
+        out = compile(code, { target, tags: options.tags, filename: file });
       } catch (err) {
         // name the file: a template error's own message points at the template
         throw new Error(`${file}: ${err instanceof Error ? err.message : String(err)}`);

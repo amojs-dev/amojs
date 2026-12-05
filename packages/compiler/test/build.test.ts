@@ -133,3 +133,24 @@ test('buildDir writes a .map beside every compiled module — sources relative t
   expect(bare).not.toContain('sourceMappingURL');
   await expect(readFile(join(TMP, 'dist-nomap/src/app.js.map'), 'utf8')).rejects.toThrow();
 });
+
+test('buildDir hands `tags` to every module: a named tag module compiles like core', async () => {
+  const page = [
+    "import { html } from '#ui';",
+    'export default () => html`<p>hi</p>`;',
+  ].join('\n');
+  await write('proj-tags/src/page.js', page);
+
+  const plain = await buildDir(join(TMP, 'proj-tags'), join(TMP, 'dist-tags-off'));
+  expect(plain.compiled).toEqual([]);
+  expect(await readFile(join(TMP, 'dist-tags-off/src/page.js'), 'utf8')).toBe(page);
+
+  const res = await buildDir(join(TMP, 'proj-tags'), join(TMP, 'dist-tags'), {
+    target: 'server',
+    tags: { from: '#ui' },
+  });
+  expect(res.compiled).toEqual([join('src', 'page.js')]);
+  const out = await readFile(join(TMP, 'dist-tags/src/page.js'), 'utf8');
+  expect(out).toContain('_$h("<p>hi</p>")');
+  expect(out).not.toContain('#ui');
+});

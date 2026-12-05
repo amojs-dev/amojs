@@ -90,6 +90,14 @@ test('target: server emits string concatenation instead of DOM calls', () => {
   expect(out?.code).not.toContain('cloneNode');
 });
 
+test('tags: a second module the tags are imported from is handed to the compiler', () => {
+  const src = "import { html } from '#ui';\nexport const p = (n) => html`<p>${n}</p>`;";
+  expect(transform(amo(), src, '/app/page.js')).toBe(null); // not named → not ours
+  const out = transform(amo({ tags: { from: '#ui' } }), src, '/app/page.js');
+  expect(out?.code).toContain('_$child(');
+  expect(out?.code).not.toContain('#ui');
+});
+
 test('ids are filtered: node_modules and non-matching extensions are skipped', () => {
   const src = "import { html } from '@amojs.dev/core';\nexport const p = html`<p>a</p>`;";
   expect(transform(amo(), src, '/app/node_modules/dep/index.js')).toBe(null);
