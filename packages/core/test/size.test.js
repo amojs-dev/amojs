@@ -71,8 +71,8 @@ test('shape B — a compiled app (no parser) is ≤ 3392 B min+gz', async () => 
  */
 /** @type {Record<string, number>} */
 // 3456/2560 → 3520/2624 (2026-10-22), same reason as shape A above
-// browser-resume.js (2026-12-05): browser-runtime.js plus resume(), measured 3010 B
-const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624, 'browser-resume.js': 3072 };
+// browser-resume.js (2026-12-05): browser-runtime.js plus resume(), measured 3077 B
+const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624, 'browser-resume.js': 3136 };
 
 test('the shipped browser bundles are within budget', async () => {
   const bundles = await buildBundles();
@@ -104,11 +104,11 @@ test('the shipped browser bundles are within budget', async () => {
  * built on it (resume + signals, one bundle) — so it stays a small thing to
  * add, not a second runtime.
  */
-// 2026-12-04: measured 628 B and 1721 B
-test('resume — the file ≤ 640 B, an island on it (resume + signals, bundled) ≤ 1760 B min+gz', async () => {
+// 2026-12-05: measured 707 B and 1799 B, the pageshow re-read of restored form state included
+test('resume — the file ≤ 768 B, an island on it (resume + signals, bundled) ≤ 1856 B min+gz', async () => {
   const file = await perFileSum(['resume.js']);
-  console.log(`[size] resume.js: ${file} B min+gz (budget 640)`);
-  expect(file).toBeLessThanOrEqual(640);
+  console.log(`[size] resume.js: ${file} B min+gz (budget 768)`);
+  expect(file).toBeLessThanOrEqual(768);
 
   const island = await build({
     stdin: {
@@ -122,6 +122,6 @@ test('resume — the file ≤ 640 B, an island on it (resume + signals, bundled)
     write: false,
   });
   const bytes = gz(island.outputFiles[0].text);
-  console.log(`[size] an island on resume, bundled: ${bytes} B min+gz (budget 1760)`);
-  expect(bytes).toBeLessThanOrEqual(1760);
+  console.log(`[size] an island on resume, bundled: ${bytes} B min+gz (budget 1856)`);
+  expect(bytes).toBeLessThanOrEqual(1856);
 });

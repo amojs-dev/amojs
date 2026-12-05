@@ -62,7 +62,8 @@ island.querySelector('button').addEventListener('click', async () => {
    stays that string), an attribute as `bindAttr` would have written it —
    absent → `false`, empty → `true`, else its text; `value`, `checked`,
    `selected` and `indeterminate` read as the live property, so state the
-   browser restored is kept.
+   browser restored is kept, and read again at the page's first `pageshow`
+   (below).
 3. It binds that signal to **every** element marked with its name. Nothing is
    written while binding. A later write touches exactly the marked node — the
    element's one text node is written in place, an attribute through
@@ -81,6 +82,15 @@ the live property.
   exception: a numeric live property (`value` on `<progress>` or `<meter>`) is
   written once while binding, to the value it already holds, because
   `bindAttr` compares that number with the string it would write.
+- **Form state the browser restored is what the signals hold.** Browsers
+  restore it at different moments, measured in Chrome 158 and Firefox 161:
+  Firefox while it parses a reloaded page, before any script runs; Chrome on
+  back/forward only, after `load`, right before `pageshow`, so after every
+  module script. So the live properties are read when `resume()` runs and once
+  more at the page's first `pageshow`; a signal that differs takes the page's
+  value, and the write that follows finds the DOM holding it already. Nothing
+  is written. A page restored whole from the back/forward cache needs nothing:
+  its signals and its DOM were kept together.
 - **An absent marker binds nothing and never throws.** Every name in `names`
   gets a signal; when the page does not mark it, the signal holds the given
   default and is bound to nothing. `resume(null, names)` returns the declared
@@ -124,13 +134,13 @@ holes (a test does exactly this).
 
 ## Cost and what is not here yet
 
-- `resume.js` is about 630 B min+gz on its own; an island built on it (resume
-  plus signals, one bundle) about 1.7 KB.
+- `resume.js` is about 710 B min+gz on its own; an island built on it (resume
+  plus signals, one bundle) about 1.8 KB.
 - Core's module-level state means two copies on one page do not work together
   (a signal of one copy is not tracked by an effect of the other). So there is
   a third prebuilt bundle, `dist/browser-resume.js` (`@amojs.dev/core/browser/resume`):
-  `browser-runtime.js` plus `resume()`, no parser, gated at 3,072 B min+gz
-  (3,010 B measured). `amo build`'s self-contained islands (`vendorCore`) map
+  `browser-runtime.js` plus `resume()`, no parser, gated at 3,136 B min+gz
+  (3,077 B measured). `amo build`'s self-contained islands (`vendorCore`) map
   `/resume` to it, and when any island resumes, every runtime import of every
   island goes to it too, so the page still loads one core. `amo eject` copies
   `resume.js` with the rest. Raw templates (`@amojs.dev/core`, the full bundle)
@@ -159,6 +169,6 @@ of core. Measured on 5 December 2026 (esbuild, min + gzip level 9):
 
 | one file holding | min | min+gz |
 |---|---|---|
-| `resume`, `signal`, `effect` | 4,098 B | 1,721 B (gated ≤ 1,760) |
-| `resume`, `signal`, `computed`, `effect`, `mount` | 4,280 B | 1,774 B |
-| the same plus raw `html` (the template parser) | 8,035 B | 3,349 B |
+| `resume`, `signal`, `effect` | 4,245 B | 1,799 B (gated ≤ 1,856) |
+| `resume`, `signal`, `computed`, `effect`, `mount` | 4,427 B | 1,852 B |
+| the same plus raw `html` (the template parser) | 8,182 B | 3,422 B |

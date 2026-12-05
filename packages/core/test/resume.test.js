@@ -164,6 +164,38 @@ test('form state reads and writes the live property, as bindAttr does', () => {
   expect(/** @type {HTMLInputElement} */ (p.$('.qty')).value).toBe('5');
 });
 
+test('form state the browser restores after the island ran is read again at pageshow, writing nothing', () => {
+  // Chrome restores form state on back/forward after `load`, so after every
+  // script: the island resumed the server's values, then the page changed
+  const p = page(`<form>
+    <input class="qty" data-amo="qty:value" value="1">
+    <input class="gift" type="checkbox" data-amo="gift:checked">
+  </form>`);
+  const s = resume(p.host);
+  expect([s.qty.value, s.gift.value]).toEqual(['1', false]);
+  /** @type {HTMLInputElement} */ (p.$('.qty')).value = '4';
+  /** @type {HTMLInputElement} */ (p.$('.gift')).checked = true;
+  dispatchEvent(new Event('pageshow'));
+  flushSync();
+  expect([s.qty.value, s.gift.value]).toEqual(['4', true]);
+  expect(p.seen()).toEqual([]);
+  s.qty.value = 5; // and the bindings still write
+  flushSync();
+  expect(/** @type {HTMLInputElement} */ (p.$('.qty')).value).toBe('5');
+});
+
+test('pageshow after the scope was disposed writes nothing to the page', () => {
+  const p = page(`<input class="qty" data-amo="qty:value" value="1">`);
+  const { s, dispose } = root((dispose) => ({ s: resume(p.host), dispose }));
+  dispose();
+  /** @type {HTMLInputElement} */ (p.$('.qty')).value = '4';
+  dispatchEvent(new Event('pageshow'));
+  s.qty.value = '7';
+  flushSync();
+  expect(/** @type {HTMLInputElement} */ (p.$('.qty')).value).toBe('4');
+  expect(p.seen()).toEqual([]);
+});
+
 test('an empty marked element gets its text node at the first write with text, never before', () => {
   const p = page(`<p><span class="note" data-amo="note"></span></p>`);
   const s = resume(p.host, { note: '' });

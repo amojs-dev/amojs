@@ -17,7 +17,8 @@
  *   2. makes ONE signal per name, holding the value the page shows where the
  *      name is first marked — text as it reads, an attribute as bindAttr
  *      would have written it (absent → false, empty → true, else its text;
- *      value/checked/selected/indeterminate read as the live property);
+ *      value/checked/selected/indeterminate read as the live property, and
+ *      again at the page's first pageshow);
  *   3. binds that signal to every element marked with its name. Nothing is
  *      written now; a later write touches exactly the marked node, and only
  *      when what it shows changes.
@@ -71,6 +72,8 @@ function bindAll(host, names) {
   const out = Object.create(null);
   /** @type {Element[]} */
   const els = [];
+  /** @type {(() => void)[]} the form-state reads, taken again at pageshow */
+  const live = [];
   if (host) {
     if (/** @type {Element} */ (host).hasAttribute?.('data-amo')) els.push(/** @type {Element} */ (host));
     els.push(...host.querySelectorAll('[data-amo]'));
@@ -83,12 +86,28 @@ function bindAll(host, names) {
       if (attr ? /^on|^ref$/i.test(attr) : !holdsTextOnly(el)) continue;
       const own = attr ? readAttr(el, attr) : el.textContent;
       const s = (out[name] ??= signal(own));
-      if (attr) bindAttr(el, attr, firstOwn(s, own));
-      else bindText(el, s);
+      if (attr) {
+        bindAttr(el, attr, firstOwn(s, own));
+        if (isLive(el, attr)) live.push(() => (s.value = readAttr(el, attr)));
+      } else bindText(el, s);
     }
   }
+  // the browser may restore form state AFTER every script ran: Chrome does it
+  // on back/forward once `load` has fired, right before the page's first
+  // pageshow. Then a form-state signal takes what the page shows; the write
+  // that follows finds the DOM holding it already and does nothing
+  if (live.length) addEventListener('pageshow', () => live.forEach((read) => read()), { once: true });
   if (names) for (const k in names) out[k] ??= signal(names[k]);
   return out;
+}
+
+/**
+ * @param {Element} el
+ * @param {string} name
+ * @returns {boolean} does bindAttr write this name as the live property?
+ */
+function isLive(el, name) {
+  return LIVE.includes(name) && name in el;
 }
 
 /**
@@ -106,7 +125,7 @@ function holdsTextOnly(el) {
  * @param {string} name
  */
 function readAttr(el, name) {
-  if (LIVE.includes(name) && name in el) return /** @type {*} */ (el)[name];
+  if (isLive(el, name)) return /** @type {*} */ (el)[name];
   const v = el.getAttribute(name);
   return v == null ? false : v === '' ? true : v;
 }
