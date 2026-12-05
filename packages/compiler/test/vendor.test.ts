@@ -38,11 +38,13 @@ async function fakeCore(projRel: string): Promise<void> {
       exports: {
         './browser': './dist/browser.js',
         './browser/runtime': './dist/browser-runtime.js',
+        './browser/resume': './dist/browser-resume.js',
       },
     }),
   );
   await write(join(pkg, 'dist/browser.js'), '/* full bundle */');
   await write(join(pkg, 'dist/browser-runtime.js'), '/* runtime bundle */');
+  await write(join(pkg, 'dist/browser-resume.js'), '/* runtime + resume bundle */');
 }
 
 test('vendorCore copies the runtime bundle and rewrites island imports relatively', async () => {
@@ -102,4 +104,26 @@ test('islands that never import core vendor nothing — _amo/ does not appear', 
   expect(res.vendored).toEqual([]);
   expect(res.rewritten).toEqual([]);
   await expect(readFile(join(out, '_amo/runtime.js'), 'utf8')).rejects.toThrow();
+});
+
+test('an island that resumes puts every runtime import on the resume bundle: one core, not two', async () => {
+  await fakeCore('proj-resume');
+  await write(
+    'proj-resume/dist/islands/cart.js',
+    "import { resume } from '@amojs.dev/core/resume';\nimport { signal, mount } from '@amojs.dev/core/runtime';\n",
+  );
+  await write(
+    'proj-resume/dist/islands/other.js',
+    "import { tpl } from '@amojs.dev/core/compiled';\n",
+  );
+
+  const out = join(TMP, 'proj-resume/dist');
+  const res = await vendorCore(out, join(out, 'islands'), join(TMP, 'proj-resume'));
+
+  expect(res.vendored).toEqual([join('_amo', 'resume.js')]);
+  const cart = await readFile(join(out, 'islands/cart.js'), 'utf8');
+  expect(cart).toContain("import { resume } from '../_amo/resume.js'");
+  expect(cart).toContain("import { signal, mount } from '../_amo/resume.js'");
+  expect(await readFile(join(out, 'islands/other.js'), 'utf8')).toContain("from '../_amo/resume.js'");
+  expect(await readFile(join(out, '_amo/resume.js'), 'utf8')).toBe('/* runtime + resume bundle */');
 });

@@ -61,11 +61,15 @@ function resolveCore(subpath: string, projectDir: string): string {
  * same ordering rule eject.ts follows. Value is the vendored file each one
  * resolves to.
  */
-const SPECIFIERS: [specifier: string, bundle: 'runtime.js' | 'core.js'][] = [
+type Bundle = 'runtime.js' | 'core.js' | 'resume.js';
+
+const SPECIFIERS: [specifier: string, bundle: Bundle][] = [
   ['@amojs.dev/core/browser/runtime', 'runtime.js'],
+  ['@amojs.dev/core/browser/resume', 'resume.js'],
   ['@amojs.dev/core/browser', 'core.js'],
   ['@amojs.dev/core/compiled', 'runtime.js'],
   ['@amojs.dev/core/runtime', 'runtime.js'],
+  ['@amojs.dev/core/resume', 'resume.js'],
   ['@amojs.dev/core', 'core.js'],
 ];
 
@@ -73,6 +77,7 @@ const SPECIFIERS: [specifier: string, bundle: 'runtime.js' | 'core.js'][] = [
 const BUNDLE_SUBPATH = {
   'runtime.js': '@amojs.dev/core/browser/runtime',
   'core.js': '@amojs.dev/core/browser',
+  'resume.js': '@amojs.dev/core/browser/resume',
 } as const;
 
 export async function vendorCore(
@@ -82,7 +87,7 @@ export async function vendorCore(
 ): Promise<VendorResult> {
   const result: VendorResult = { vendored: [], rewritten: [] };
   const vendorOut = join(outRoot, VENDOR_DIR);
-  const needed = new Set<'runtime.js' | 'core.js'>();
+  const needed = new Set<Bundle>();
 
   const files: string[] = [];
   async function walk(dir: string): Promise<void> {
@@ -97,12 +102,22 @@ export async function vendorCore(
   }
   await walk(islandsOut);
 
+  // resume() and the parser-free runtime must be ONE core (a signal of one
+  // copy is not tracked by an effect of the other): when any island resumes,
+  // every runtime import goes to the resume bundle, which holds the runtime too
+  const sources = new Map<string, string>();
+  for (const file of files) sources.set(file, await readFile(file, 'utf8'));
+  const resumes = [...sources.values()].some((s) =>
+    /['"]@amojs\.dev\/core\/(browser\/)?resume['"]/.test(s),
+  );
+
   for (const file of files) {
-    const source = await readFile(file, 'utf8');
+    const source = sources.get(file) as string;
     let prefix = relative(dirname(file), vendorOut).split('\\').join('/');
     if (!prefix.startsWith('.')) prefix = `./${prefix}`;
     let out = source;
-    for (const [spec, bundle] of SPECIFIERS) {
+    for (const [spec, mapped] of SPECIFIERS) {
+      const bundle = resumes && mapped === 'runtime.js' ? 'resume.js' : mapped;
       const next = out
         .replaceAll(`"${spec}"`, `"${prefix}/${bundle}"`)
         .replaceAll(`'${spec}'`, `'${prefix}/${bundle}'`);

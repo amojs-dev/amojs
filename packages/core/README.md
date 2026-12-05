@@ -165,7 +165,9 @@ One opt-in entry, loaded by nothing else: `@amojs.dev/core/resume`.
 `resume(root, names?)` binds signals to markup a server already drew as a
 string — each spot marked `data-amo="name"` (its text) or
 `data-amo="name:attr"` (an attribute) — without building or writing anything
-until a signal changes. See [RESUME-DESIGN.md](../../RESUME-DESIGN.md).
+until a signal changes. Its one-request twin is `dist/browser-resume.js`
+(`@amojs.dev/core/browser/resume`): the parser-free runtime plus `resume()`, in one
+copy. See [RESUME-DESIGN.md](../../RESUME-DESIGN.md).
 
 ## One request instead of seven
 
@@ -178,6 +180,7 @@ just a different url in the importmap:
 |---|---|---|
 | `dist/browser.js` | `@amojs.dev/core` (parser included) | 3.5 KB |
 | `dist/browser-runtime.js` | `@amojs.dev/core/runtime` **and** `/compiled` | 2.6 KB |
+| `dist/browser-resume.js` | `/runtime`, `/compiled` **and** `/resume` | 3.0 KB |
 
 ```html
 <script type="importmap">

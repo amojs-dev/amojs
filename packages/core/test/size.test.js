@@ -71,7 +71,8 @@ test('shape B — a compiled app (no parser) is ≤ 3392 B min+gz', async () => 
  */
 /** @type {Record<string, number>} */
 // 3456/2560 → 3520/2624 (2026-10-22), same reason as shape A above
-const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624 };
+// browser-resume.js (2026-12-05): browser-runtime.js plus resume(), measured 3010 B
+const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624, 'browser-resume.js': 3072 };
 
 test('the shipped browser bundles are within budget', async () => {
   const bundles = await buildBundles();
@@ -89,6 +90,7 @@ test('the shipped browser bundles are within budget', async () => {
   const PARSER_ONLY = 'a hole in an unsupported spot';
   const code = new Map(bundles.map((b) => [b.file, b.code]));
   expect(code.get('browser-runtime.js')).not.toContain(PARSER_ONLY);
+  expect(code.get('browser-resume.js')).not.toContain(PARSER_ONLY);
   expect(code.get('browser.js')).toContain(PARSER_ONLY);
 
   // informational: the mixed shape (raw html`` AND compiled templates)

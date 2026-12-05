@@ -126,10 +126,15 @@ holes (a test does exactly this).
 
 - `resume.js` is about 630 B min+gz on its own; an island built on it (resume
   plus signals, one bundle) about 1.7 KB.
-- The prebuilt `dist/` bundles do not hold it, and core's module-level state
-  means it must not be loaded beside one of them (signals of one copy are not
-  tracked by effects of the other). `amo build`'s self-contained islands
-  (`vendorCore`) do not map the `/resume` subpath yet; `amo eject` does.
+- Core's module-level state means two copies on one page do not work together
+  (a signal of one copy is not tracked by an effect of the other). So there is
+  a third prebuilt bundle, `dist/browser-resume.js` (`@amojs.dev/core/browser/resume`):
+  `browser-runtime.js` plus `resume()`, no parser, gated at 3,072 B min+gz
+  (3,010 B measured). `amo build`'s self-contained islands (`vendorCore`) map
+  `/resume` to it, and when any island resumes, every runtime import of every
+  island goes to it too, so the page still loads one core. `amo eject` copies
+  `resume.js` with the rest. Raw templates (`@amojs.dev/core`, the full bundle)
+  beside resume would still be a second copy: bundle those yourself, below.
 - The uncompiled and compiled runtimes need nothing from it, and it needs
   nothing from the compiler.
 

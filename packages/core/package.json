@@ -50,6 +50,10 @@
     "./browser/runtime": {
       "types": "./types/runtime.d.ts",
       "default": "./dist/browser-runtime.js"
+    },
+    "./browser/resume": {
+      "types": "./types/resume.d.ts",
+      "default": "./dist/browser-resume.js"
     }
   },
   "files": [
