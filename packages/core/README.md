@@ -161,13 +161,44 @@ helper or a computed.
 Subpath entries for compiled and ejected output, which never load the template
 parser: `@amojs.dev/core/runtime` and `@amojs.dev/core/compiled`.
 
-One opt-in entry, loaded by nothing else: `@amojs.dev/core/resume`.
+### `resume()` — opt-in, from `@amojs.dev/core/resume`
+
 `resume(root, names?)` binds signals to markup a server already drew as a
-string — each spot marked `data-amo="name"` (its text) or
-`data-amo="name:attr"` (an attribute) — without building or writing anything
-until a signal changes. Its one-request twin is `dist/browser-resume.js`
-(`@amojs.dev/core/browser/resume`): the parser-free runtime plus `resume()`, in one
-copy. See [RESUME-DESIGN.md](../../RESUME-DESIGN.md).
+string, without building or writing anything until a signal changes. Each
+spot that will change is marked with a plain attribute, which any string
+renderer writes — AmoJS's server target included:
+
+```html
+<section class="cart">
+  <span data-amo="count">2</span>
+  <button data-amo="busy:disabled">+1</button>
+</section>
+```
+
+```js
+import { resume } from '@amojs.dev/core/resume';
+
+const { count, busy } = resume(cart, { count: '0', busy: false });
+cart.querySelector('button').addEventListener('click', () => {
+  count.value = String(Number(count.value) + 1); // writes that one text node
+});
+```
+
+- `data-amo="name"` binds the element's text, `data-amo="name:attr"` an
+  attribute; one marker may hold several tokens.
+- It returns one signal per name, holding what the page shows (text as it
+  reads, never parsed; form state as the live property, read again at the
+  page's first `pageshow`, when Chrome restores it). `names` declares every
+  name the island uses with its value where the page marks none, so an absent
+  marker never throws. `root` may be `null`.
+- A write touches exactly the marked node, through the same `bindAttr` a hole
+  uses, and only when what it shows changes. Inside `root()` that scope owns
+  the bindings.
+
+Nothing else in core imports it, so no size above changes. Its one-request
+twin is `dist/browser-resume.js` (`@amojs.dev/core/browser/resume`): the
+parser-free runtime plus `resume()`, in one copy. The full design, its
+guarantees and what was left out: [RESUME-DESIGN.md](https://github.com/amojs-dev/amojs/blob/main/RESUME-DESIGN.md).
 
 ## One request instead of seven
 
@@ -212,8 +243,10 @@ Stated plainly, because finding out later is worse:
   [`@amojs.dev/cli`](https://www.npmjs.com/package/@amojs.dev/cli)'s
   `amo build ssg` renders pages to static HTML at build time from the same
   templates (`amo build ssr` does it per request) — static islands, never
-  hydration, so a page with no island ships zero script bytes. Nothing in
-  this package runs on the server.
+  hydration, so a page with no island ships zero script bytes. An island
+  builds its own DOM, or binds the server's markup where it stands with
+  `resume()`: markers, not hydration — nothing is re-rendered or compared.
+  Nothing in this package runs on the server.
 - **No deep reactivity, deliberately.** There is no Proxy layer. Replace the
   array (`items.value = [...items.value, x]`) or put a signal inside each item.
   Magic mutation cannot be ejected as "code you would have written", which is

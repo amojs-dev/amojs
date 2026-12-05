@@ -36,7 +36,7 @@ mount(Counter, document.getElementById('app'));
 
 | package | what it is | published |
 |---|---|---|
-| [`@amojs.dev/core`](packages/core) | the runtime — signals, `` html`` ``, `mount`. Plain JS, ships to browsers raw. Subpaths `@amojs.dev/core/runtime` and `@amojs.dev/core/compiled` never load the template parser; `…/browser` and `…/browser/runtime` are prebuilt single files for one-request loading. | yes |
+| [`@amojs.dev/core`](packages/core) | the runtime — signals, `` html`` ``, `mount`. Plain JS, ships to browsers raw. Subpaths `@amojs.dev/core/runtime` and `@amojs.dev/core/compiled` never load the template parser; `@amojs.dev/core/resume` (opt-in) binds signals to markup a server drew; `…/browser`, `…/browser/runtime` and `…/browser/resume` are prebuilt single files for one-request loading. | yes |
 | [`@amojs.dev/compiler`](packages/compiler) | parse → IR → codegen for **two targets** (DOM, and strings for node), plus `build`, `eject`, `ssg` and `diagnose`. TypeScript, runs on node only. | yes |
 | [`@amojs.dev/cli`](packages/cli) | the `amo` binary — `amo build` \| `dev` \| `serve` (each × csr \| ssr \| ssg) and `amo eject`. TypeScript input, `public/` root assets, self-contained browser output (core vendored, no importmap). | yes |
 | [`create-amojs`](packages/create) | the scaffold — `npm create amojs my-app`: ssg, ssr or csr · with or without the sample island · JS or TS. | yes |
