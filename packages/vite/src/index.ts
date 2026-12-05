@@ -33,8 +33,9 @@ export interface AmoPluginOptions {
    */
   tags?: TagSource;
   /**
-   * Which module ids to compile. Files without an `@amojs.dev/core` import pass
-   * through untouched regardless, so this is a cost filter, not a correctness one.
+   * Which module ids to compile. Files that import no tag — from `@amojs.dev/core`,
+   * or the `tags` module — pass through untouched regardless, so this is a cost
+   * filter, not a correctness one.
    * @default /\.(?:m?js|ts)$/
    */
   include?: RegExp;
