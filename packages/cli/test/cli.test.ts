@@ -521,6 +521,17 @@ test('classify: css swaps, islands re-mount, anything else reloads', () => {
   });
 });
 
+test('classify: once an island resumes server markup, an island change reloads', () => {
+  // its DOM is the page's: there is no DOM of its own for the facade to replace
+  expect(classify(['islands/cart.js'], { islandsDir: 'islands', v: 2, resumes: true })).toEqual({
+    type: 'reload',
+  });
+  expect(classify(['styles/site.css'], { islandsDir: 'islands', v: 2, resumes: true })).toEqual({
+    type: 'css',
+    v: 2,
+  });
+});
+
 test('amo dev: injects the dev client and answers the SSE endpoint; build output stays clean', async () => {
   await write(
     'proj-hmr/src/pages/index.js',

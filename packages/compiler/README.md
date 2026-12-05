@@ -46,7 +46,9 @@ await buildDir('src', 'dist');
 await ssgDir('src', 'dist');
 
 // make a built islands dir self-contained: copy core's browser bundle to
-// dist/_amo/ and rewrite island core imports to reach it relatively
+// dist/_amo/ and rewrite island core imports to reach it relatively. When an
+// island imports '@amojs.dev/core/resume', the resume bundle is vendored and
+// every runtime import goes to it: one core per page
 await vendorCore('dist', 'dist/islands', 'src');
 
 // build, then hand the runtime over and rewrite every "@amojs.dev/core" specifier

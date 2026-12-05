@@ -39,6 +39,10 @@
       "types": "./types/compiled.d.ts",
       "default": "./src/compiled.js"
     },
+    "./resume": {
+      "types": "./types/resume.d.ts",
+      "default": "./src/resume.js"
+    },
     "./browser": {
       "types": "./types/index.d.ts",
       "default": "./dist/browser.js"
@@ -46,6 +50,10 @@
     "./browser/runtime": {
       "types": "./types/runtime.d.ts",
       "default": "./dist/browser-runtime.js"
+    },
+    "./browser/resume": {
+      "types": "./types/resume.d.ts",
+      "default": "./dist/browser-resume.js"
     }
   },
   "files": [

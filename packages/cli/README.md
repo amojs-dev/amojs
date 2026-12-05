@@ -69,7 +69,9 @@ Open tabs update themselves, each change taking the cheapest honest path:
 - **an island** — the changed island re-imports and **re-mounts in place**
   (a dev-only mount facade removes the old version's DOM first). Its local
   state resets, and the old version's timers linger until a real reload —
-  said plainly rather than pretended away.
+  said plainly rather than pretended away. Once any island resumes the
+  server's markup (`@amojs.dev/core/resume`), island changes reload instead:
+  that DOM is the page's, so there is none of the island's own to replace.
 - **anything else** (pages, lib, public) — the page is server-rendered HTML,
   so there is no client module to swap: the browser reloads itself.
 
@@ -127,7 +129,10 @@ and the template parser is dropped from the output entirely.
 The output is self-contained: core's prebuilt browser bundle is copied to
 `<out>/_amo/` and every compiled module's `@amojs.dev/core` import is rewritten
 to reach it relatively — no importmap to write, and one core url for the whole
-app. A project whose modules never import core vendors nothing.
+app. A project whose modules never import core vendors nothing. When a module
+imports `@amojs.dev/core/resume`, the vendored bundle is
+`browser-resume.js` (the parser-free runtime plus `resume()`), and every
+runtime import goes to it too, so the page still loads one core.
 
 This step is **optional**. AmoJS source already runs in a browser with no build
 at all; `build` only makes it smaller and faster.
@@ -146,6 +151,14 @@ reach it relatively — no importmap to write, nothing to copy by hand, and one
 core url for every island (core keeps module-level state, so two copies would
 not interoperate). Islands that never import core vendor nothing.
 
+An island either builds its own DOM into an empty container, or binds the
+markup the page already holds with `resume()` from `@amojs.dev/core/resume`:
+mark each spot that changes (`data-amo="price"`, `data-amo="busy:disabled"`)
+in the page, and the island gets one signal per name, writing nothing until
+one changes. When any island resumes, every island's runtime import goes to
+the vendored `browser-resume.js`, which holds the runtime too — one core per
+page, as ever.
+
 ### `amo eject`
 
 Build, then hand the runtime over:
@@ -155,7 +168,9 @@ amo eject src/ dist/
 ```
 
 The output is readable vanilla JavaScript with the runtime files written to
-`dist/amo-runtime/` and every `@amojs.dev/core` specifier rewritten to a relative path.
+`dist/amo-runtime/` (`resume.js` among them) and every `@amojs.dev/core`
+specifier — `/runtime`, `/compiled` and `/resume` included — rewritten to a
+relative path.
 There are no bare-specifier imports left, so module resolution never touches
 `node_modules` — the project's test suite executes ejected output and asserts
 exactly that.
@@ -297,9 +312,10 @@ Four things worth knowing before you deploy:
   state, so two copies would not interoperate. The islands pass enforces this
   for you: the vendored `_amo/` bundle is that single url.
 - **There is no hydration and never will be.** The server sends static HTML;
-  interactive islands build their own DOM on the client. So state does not
-  survive a navigation — a link is a real document load, as in any static
-  site.
+  interactive islands build their own DOM on the client, or bind the
+  server's markup where it stands with `resume()` — markers, not hydration:
+  nothing is re-rendered or compared. So state does not survive a navigation
+  — a link is a real document load, as in any static site.
 
 ### TypeScript
 

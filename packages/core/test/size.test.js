@@ -23,7 +23,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { buildBundles } from '../scripts/bundle.mjs';
 
 const HERE = import.meta.url.startsWith('file:')
@@ -71,7 +71,8 @@ test('shape B — a compiled app (no parser) is ≤ 3392 B min+gz', async () => 
  */
 /** @type {Record<string, number>} */
 // 3456/2560 → 3520/2624 (2026-10-22), same reason as shape A above
-const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624 };
+// browser-resume.js (2026-12-05): browser-runtime.js plus resume(), measured 3077 B
+const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624, 'browser-resume.js': 3136 };
 
 test('the shipped browser bundles are within budget', async () => {
   const bundles = await buildBundles();
@@ -89,9 +90,38 @@ test('the shipped browser bundles are within budget', async () => {
   const PARSER_ONLY = 'a hole in an unsupported spot';
   const code = new Map(bundles.map((b) => [b.file, b.code]));
   expect(code.get('browser-runtime.js')).not.toContain(PARSER_ONLY);
+  expect(code.get('browser-resume.js')).not.toContain(PARSER_ONLY);
   expect(code.get('browser.js')).toContain(PARSER_ONLY);
 
   // informational: the mixed shape (raw html`` AND compiled templates)
   const union = await perFileSum([...new Set([...NO_BUILD, ...COMPILED])]);
   console.log(`[size] mixed shape, every file (not gated): ${union} B min+gz`);
+});
+
+/**
+ * resume() is opt-in: no shape above loads it, so their numbers are the same
+ * with or without it. Gated on its own — the file, and the smallest island
+ * built on it (resume + signals, one bundle) — so it stays a small thing to
+ * add, not a second runtime.
+ */
+// 2026-12-05: measured 707 B and 1799 B, the pageshow re-read of restored form state included
+test('resume — the file ≤ 768 B, an island on it (resume + signals, bundled) ≤ 1856 B min+gz', async () => {
+  const file = await perFileSum(['resume.js']);
+  console.log(`[size] resume.js: ${file} B min+gz (budget 768)`);
+  expect(file).toBeLessThanOrEqual(768);
+
+  const island = await build({
+    stdin: {
+      contents: "export { resume } from './resume.js';\nexport { signal, effect } from './signal.js';\n",
+      resolveDir: SRC,
+      loader: 'js',
+    },
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    write: false,
+  });
+  const bytes = gz(island.outputFiles[0].text);
+  console.log(`[size] an island on resume, bundled: ${bytes} B min+gz (budget 1856)`);
+  expect(bytes).toBeLessThanOrEqual(1856);
 });

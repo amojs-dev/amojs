@@ -45,6 +45,12 @@ const ENTRIES = [
     file: 'browser-runtime.js',
     contents: `export * from './runtime.js';\nexport * from './compiled.js';\n`,
   },
+  {
+    // browser-runtime.js plus the opt-in resume(): ONE copy of core for islands
+    // that resume server markup and mount new items beside it
+    file: 'browser-resume.js',
+    contents: `export * from './runtime.js';\nexport * from './compiled.js';\nexport * from './resume.js';\n`,
+  },
 ];
 
 /**

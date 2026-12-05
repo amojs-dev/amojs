@@ -87,7 +87,12 @@ export async function runDev(opts: DevOptions): Promise<void> {
       if (batch.length === 0) unsentReload = true;
       process.stdout.write('\nrebuilding…\n');
       if (await rebuild()) {
-        const update = classify(unsentReload ? [] : unsent, { islandsDir, v: version });
+        const update = classify(unsentReload ? [] : unsent, {
+          islandsDir,
+          v: version,
+          // an island on resume() binds the page's own markup: re-mounting it is not possible
+          resumes: existsSync(join(outDir, '_amo', 'resume.js')),
+        });
         unsent.clear();
         unsentReload = false;
         broadcast(dev, update);

@@ -12,6 +12,10 @@
  *           previous version's DOM from its container first. Local island
  *           state resets, and old timers/effects linger until a real reload
  *           (bounded, dev-only, the same honesty Solid/Svelte settle for).
+ *           Not once an island resumes server markup (the build vendored
+ *           the resume bundle): its DOM is the page's, so there is nothing
+ *           of its own to replace — and its old listeners would stay on
+ *           that DOM — so those builds reload.
  *   reload  anything else (pages, lib, public) — server-rendered HTML has
  *           no client module to swap, so the browser refreshes itself.
  *
@@ -43,7 +47,7 @@ export type Update =
 /** decide what the browser must do about this set of changed source files */
 export function classify(
   changed: Iterable<string>,
-  opts: { islandsDir: string | null; v: number },
+  opts: { islandsDir: string | null; v: number; resumes?: boolean },
 ): Update {
   const paths = [...changed];
   if (paths.length === 0) return { type: 'reload' };
@@ -52,6 +56,7 @@ export function classify(
 
   if (
     opts.islandsDir !== null &&
+    !opts.resumes &&
     paths.every((p) => p.startsWith(opts.islandsDir + sep) || p.startsWith(opts.islandsDir + '/'))
   ) {
     // src-relative islands/counter.ts → the url the page loaded it from

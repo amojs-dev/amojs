@@ -27,7 +27,10 @@ export function resolveSpecifiers(src: string, fromDir: string): string {
   const core = rel('index.js');
   const runtime = rel('runtime.js');
   const helpers = rel('compiled.js');
+  const resume = rel('resume.js');
   return src
+    .replaceAll('"@amojs.dev/core/resume"', `"${resume}"`)
+    .replaceAll("'@amojs.dev/core/resume'", `'${resume}'`)
     .replaceAll('"@amojs.dev/core/compiled"', `"${helpers}"`)
     .replaceAll("'@amojs.dev/core/compiled'", `'${helpers}'`)
     .replaceAll('"@amojs.dev/core/runtime"', `"${runtime}"`)
