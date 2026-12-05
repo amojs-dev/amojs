@@ -112,6 +112,28 @@ the live property.
 - **Ownership like `mount()`.** At top level the bindings live as long as the
   page; inside `root((dispose) => resume(el))` that scope owns them.
 
+### How it is tested
+
+Every guarantee above is a case in `packages/core/test/resume.test.js`, run
+under happy-dom. The same cases run again in real browsers
+(`packages/core/test/resume.browser.test.js`, cases in
+`test/browser/resume-cases.js`): each is a page of its own, loaded by real
+navigation so the browser's parser draws the markup, and resumed twice, by
+core's raw `src/` and by `dist/browser-resume.js`. Restored form state is
+driven for real: typing, checking and selecting, then the navigation after
+which that browser restores it. A second suite
+(`packages/compiler/test/resume.browser.test.ts`) runs the whole path: the
+server target draws a page with markers, a DOM-compiled island resumes it on
+the one-file bundle, real clicks drive it, and the page must end exactly as
+the server target draws the new values, on the same elements, with one
+mutation record per change.
+
+The browser suites use Playwright when it is installed (or named by
+`AMO_PLAYWRIGHT`) and drive the installed Google Chrome and Firefox; nothing
+is downloaded, and without them the suites skip. Measured on Chrome 158 and
+Firefox 161. Safari is not covered: `safaridriver` needs a setting turned on
+by hand.
+
 ### Lists that grow
 
 `resume()` binds what is there. A list that gains items in the browser builds

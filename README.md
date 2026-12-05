@@ -104,7 +104,8 @@ styling solution inside the core.
 
 ```bash
 pnpm install     # dev tooling only — vitest, happy-dom, esbuild, tsc
-pnpm test        # unit, golden, size, parity and e2e suites
+pnpm test        # unit, golden, size, parity and e2e suites; the real-browser
+                 # suites too when Playwright is found (or AMO_PLAYWRIGHT=<dir>)
 pnpm build       # compile @amojs.dev/compiler and @amojs.dev/cli to dist/
 pnpm check       # build, then type-check everything including JS via JSDoc
 pnpm bench       # reactive-graph micro-benchmarks
