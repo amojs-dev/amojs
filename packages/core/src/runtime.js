@@ -11,4 +11,4 @@ export {
   signal, computed, effect, isSignal, flushSync, tick, root, onCleanup, onMount, untrack,
 } from './signal.js';
 export { mount } from './mount.js';
-export { each } from './each.js';
+export { each, when } from './each.js';

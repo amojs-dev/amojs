@@ -60,8 +60,8 @@ Every claim above is a gate, not an adjective.
 | gate | measured | budget |
 |---|---|---|
 | compiled counter app, all-in (bundle + min + gz) | **2034 B** | ≤ 2048 B |
-| runtime minus template parser, bundled | 2614 B | ≤ 2624 B |
-| no-build app, template parser included | 4232 B | ≤ 4288 B |
+| runtime minus template parser, bundled | 2646 B | ≤ 2688 B |
+| no-build app, template parser included | 4270 B | ≤ 4288 B |
 | compiled bytes ÷ hand-written vanilla bytes | **1.090** | ≤ 1.10 |
 
 Plus two correctness gates that are the real point:

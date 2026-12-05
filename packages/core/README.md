@@ -97,13 +97,46 @@ Rows are rendered once per key and *moved*, never rebuilt — reconciliation is
 move-minimal via a longest-increasing-subsequence pass (a swap costs 2 moves, a
 reverse costs n−1, a rotate costs 1).
 
+### Conditionals
+
+A function hole that returns a template is a conditional already:
+
+```js
+html`<p>${() => (unread.value > 0 ? html`<b>${unread} unread</b>` : 'all read')}</p>`
+```
+
+It builds its template again each time it runs — whenever `unread` is written,
+also when the answer stays the same. `when(test, then, otherwise?)` keeps the
+node instead: `test` is read for its truthiness, `then` and `otherwise` each
+return one element, and the result goes in a hole like any function:
+
+```js
+import { when } from '@amojs.dev/core';
+
+html`<p>${when(
+  () => unread.value > 0,
+  () => html`<b>${unread} unread</b>`,   // built once; its own holes keep it current
+  () => html`<i>all read</i>`,          // optional — nothing without it
+)}</p>`;
+```
+
+The branch, its node and its inner bindings live for as long as the
+condition's truth does not change; a flip disposes it and builds the other
+side. It is `each()` over at most one row, so a branch is what a row is: one
+element. On the server it is called once, like any function hole — the same
+source compiles for both targets.
+
+A kept branch stays subscribed to what it reads, so the write that flips the
+condition may reach the branch's own holes once more before it goes: inside a
+branch, read what the condition guards defensively (`user.value?.name`).
+
 ## Why it is this small
 
 | gate (enforced in CI) | measured | budget |
 |---|---|---|
 | compiled counter app, all-in (bundle + min + gz) | **2034 B** | ≤ 2048 B |
-| runtime minus template parser, bundled | 2614 B | ≤ 2624 B |
-| no-build app, template parser included | 4232 B | ≤ 4288 B |
+| runtime minus template parser, bundled | 2646 B | ≤ 2688 B |
+| no-build app, template parser included | 4270 B | ≤ 4288 B |
 | compiled bytes ÷ hand-written vanilla bytes | **1.090** | ≤ 1.10 |
 
 That last row is the point of the project. Compiled AmoJS output costs under
@@ -141,12 +174,12 @@ the ejected output and asserts there are zero bare-specifier imports left, so
 module resolution never touches `node_modules` again. Delete AmoJS and the app
 keeps working.
 
-## The whole API — 14 names
+## The whole API — 15 names
 
 | | |
 |---|---|
 | **state** | `signal` · `computed` · `effect` · `isSignal` · `untrack` |
-| **template** | `html` · `svg` · `each` · the reserved `ref` attribute |
+| **template** | `html` · `svg` · `each` · `when` · the reserved `ref` attribute |
 | **lifetime** | `mount` · `root` · `onCleanup` · `onMount` |
 | **scheduling** | `flushSync` · `tick` |
 

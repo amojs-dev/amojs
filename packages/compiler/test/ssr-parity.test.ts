@@ -145,6 +145,22 @@ export default () => html\`<div>
 `);
 });
 
+test('parity: when() — the server calls it once and draws the side the condition picks', async () => {
+  const { html } = await parity(`
+import { html, signal, when } from '@amojs.dev/core';
+const unread = signal(3);
+const none = signal(0);
+export default () => html\`<div>
+  <p>\${when(() => unread.value > 0, () => html\`<b>\${unread} unread</b>\`)}</p>
+  <p>\${when(() => none.value > 0, () => html\`<b>\${none} unread</b>\`, () => html\`<i>all read</i>\`)}</p>
+  <p>\${when(() => none.value > 0, () => html\`<b>never</b>\`)}</p>
+</div>\`;
+`);
+  expect(html).toContain('<p><b>3 unread</b></p>');
+  expect(html).toContain('<p><i>all read</i></p>');
+  expect(html).toContain('<p></p>');
+});
+
 test('parity: escaping — text and attribute holes neutralize markup', async () => {
   const { html } = await parity(`
 import { html } from '@amojs.dev/core';

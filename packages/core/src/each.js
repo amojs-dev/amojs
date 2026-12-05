@@ -79,3 +79,39 @@ export function each(source, key, render) {
     return nodes;
   };
 }
+
+/**
+ * A conditional that KEEPS its node.
+ *
+ *   html`<p>${when(() => user.value, () => html`<b>${() => user.value.name}</b>`)}</p>`
+ *
+ * A function hole that returns a template builds a fresh one on every run:
+ * `${() => (user.value ? html`<b>…</b>` : '')}` replaces the `<b>` whenever
+ * `user` is written, also when it stays truthy — and the old node's own holes
+ * die with it. when() is each() over a list of at most one key, the TRUTH of
+ * the condition: a branch is built once, in its own detached scope, and both
+ * the node and its inner bindings live for as long as the truth holds. Only a
+ * flip disposes it and builds the other side.
+ *
+ * It returns a function, so by the hole rule it is an effect in the browser
+ * and is called once on the server — the same source compiles for both.
+ *
+ * A branch is a row: one element, never text or a fragment. And a kept branch
+ * stays subscribed to what it reads, so a write that flips the condition may
+ * reach the branch's own holes once more before the branch goes — read what
+ * the condition guards defensively there (`user.value?.name`).
+ *
+ * @param {() => unknown} test  its truthiness picks the branch
+ * @param {() => Node} then  built once each time the condition turns true
+ * @param {() => Node} [otherwise]  the other side; nothing when omitted
+ * @returns {() => Node[]}
+ */
+export function when(test, then, otherwise) {
+  // the key IS the branch: the same function while the truth holds, so each()
+  // keeps its node; the other one (or none) on a flip, so each() swaps it
+  return each(
+    () => (test() ? [then] : otherwise ? [otherwise] : []),
+    (branch) => branch,
+    (branch) => branch(),
+  );
+}

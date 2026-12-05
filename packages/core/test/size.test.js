@@ -58,10 +58,12 @@ test('shape A — a no-build app (raw ESM, parser included) is ≤ 4288 B min+gz
   expect(bytes).toBeLessThanOrEqual(4288);
 });
 
-test('shape B — a compiled app (no parser) is ≤ 3392 B min+gz', async () => {
+// 3392 → 3456 (2026-12-03): when() — the conditional that keeps its node — costs
+// ~40 B on top of each() at a lid that had 36 B of headroom
+test('shape B — a compiled app (no parser) is ≤ 3456 B min+gz', async () => {
   const bytes = await perFileSum(COMPILED);
-  console.log(`[size] shape B, compiled app: ${bytes} B min+gz (budget 3392)`);
-  expect(bytes).toBeLessThanOrEqual(3392);
+  console.log(`[size] shape B, compiled app: ${bytes} B min+gz (budget 3456)`);
+  expect(bytes).toBeLessThanOrEqual(3456);
 });
 
 /**
@@ -71,7 +73,8 @@ test('shape B — a compiled app (no parser) is ≤ 3392 B min+gz', async () => 
  */
 /** @type {Record<string, number>} */
 // 3456/2560 → 3520/2624 (2026-10-22), same reason as shape A above
-const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2624 };
+// 2624 → 2688 (2026-12-03): when(), as for shape B — the runtime bundle had 10 B left
+const BUNDLE_BUDGET = { 'browser.js': 3520, 'browser-runtime.js': 2688 };
 
 test('the shipped browser bundles are within budget', async () => {
   const bundles = await buildBundles();

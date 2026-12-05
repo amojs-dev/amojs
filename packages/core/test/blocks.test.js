@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { test, expect } from 'vitest';
-import { signal, html, mount, each, flushSync } from '../src/index.js';
+import { signal, html, mount, each, when, root, onCleanup, flushSync } from '../src/index.js';
 
 test('conditional: a function hole swaps between two templates', () => {
   const on = signal(true);
@@ -41,6 +41,163 @@ test('conditional: user-cached branches keep node identity (zero churn)', () => 
   on.value = true;
   flushSync();
   expect(el.querySelector('b')).toBe(before); // same node came back
+});
+
+test('a plain conditional hole rebuilds its template on every run — what when() is for', () => {
+  const unread = signal(3);
+  const el = /** @type {Element} */ (
+    html`<p>${() => (unread.value > 0 ? html`<b>${() => unread.value} unread</b>` : '')}</p>`
+  );
+  const before = el.querySelector('b');
+  unread.value = 2; // still truthy — and still a new <b>
+  flushSync();
+  expect(el.innerHTML).toBe('<b>2 unread</b>');
+  expect(el.querySelector('b')).not.toBe(before);
+});
+
+test('when: the branch keeps its node while the condition holds — its own holes do the updating', () => {
+  const unread = signal(3);
+  let built = 0;
+  const el = /** @type {Element} */ (
+    html`<p>${when(
+      () => unread.value > 0,
+      () => (built++, html`<b>${() => unread.value} unread</b>`),
+    )}</p>`
+  );
+  mount(el, document.body);
+  const b = el.querySelector('b');
+  expect(el.innerHTML).toBe('<b>3 unread</b>');
+
+  const mo = new MutationObserver(() => {});
+  mo.observe(el, { childList: true, subtree: true });
+  unread.value = 2; // the condition re-runs, its truth does not change
+  flushSync();
+  unread.value = 1;
+  flushSync();
+  expect(el.querySelector('b')).toBe(b); // the SAME node…
+  expect(el.innerHTML).toBe('<b>1 unread</b>'); // …kept current by its own hole
+  expect(built).toBe(1);
+  expect(mo.takeRecords()).toEqual([]); // no node came or went
+
+  unread.value = 0; // the flip is the one thing that removes it
+  flushSync();
+  expect(el.innerHTML).toBe('');
+  expect(mo.takeRecords().map((m) => m.removedNodes[0])).toEqual([b]);
+  el.remove();
+});
+
+test('when: a signal read only inside the kept branch never reaches the condition', () => {
+  const on = signal(true);
+  const label = signal('draft');
+  let tested = 0;
+  const el = /** @type {Element} */ (
+    html`<p>${when(
+      () => (tested++, on.value),
+      () => html`<b class=${label}>${label}</b>`,
+    )}</p>`
+  );
+  mount(el, document.body);
+  const b = el.querySelector('b');
+  const mo = new MutationObserver(() => {});
+  mo.observe(el, { childList: true, subtree: true });
+
+  label.value = 'final';
+  flushSync();
+  expect(el.querySelector('b')).toBe(b); // the branch's root was not rebuilt
+  expect(el.innerHTML).toBe('<b class="final">final</b>');
+  expect(tested).toBe(1); // the hole that hosts when() did not even run
+  expect(mo.takeRecords()).toEqual([]);
+  el.remove();
+});
+
+test('when: a flip disposes the branch, scope and all, and builds the other side', () => {
+  const on = signal(true);
+  const n = signal(1);
+  /** @type {string[]} */
+  const log = [];
+  const el = /** @type {Element} */ (
+    html`<p>${when(
+      () => on.value,
+      () => (onCleanup(() => log.push('yes gone')), html`<b>${n}</b>`),
+      () => (onCleanup(() => log.push('no gone')), html`<i>none</i>`),
+    )}</p>`
+  );
+  const b = el.querySelector('b');
+  expect(n.subs.size).toBe(1);
+
+  on.value = false;
+  flushSync();
+  expect(el.innerHTML).toBe('<i>none</i>');
+  expect(log).toEqual(['yes gone']);
+  expect(n.subs.size).toBe(0); // the old branch's hole is dead, not merely detached
+
+  on.value = true;
+  flushSync();
+  expect(el.innerHTML).toBe('<b>1</b>');
+  expect(el.querySelector('b')).not.toBe(b); // a flip back is a fresh build
+  expect(log).toEqual(['yes gone', 'no gone']);
+});
+
+test('when: with no other side a false condition renders nothing', () => {
+  const on = signal(false);
+  const el = /** @type {Element} */ (html`<p>a${when(() => on.value, () => html`<b>!</b>`)}z</p>`);
+  expect(el.innerHTML).toBe('az');
+  on.value = true;
+  flushSync();
+  expect(el.innerHTML).toBe('a<b>!</b>z');
+  on.value = false;
+  flushSync();
+  expect(el.innerHTML).toBe('az');
+});
+
+test('when: the branch dies with the scope that hosts it', () => {
+  const n = signal(1);
+  let gone = 0;
+  const dispose = root((d) => {
+    html`<p>${when(() => true, () => (onCleanup(() => gone++), html`<b>${n}</b>`))}</p>`;
+    return d;
+  });
+  expect(n.subs.size).toBe(1);
+  dispose();
+  expect(gone).toBe(1);
+  expect(n.subs.size).toBe(0);
+});
+
+test('when: a branch is a row — one element, never a fragment or text', () => {
+  expect(() => html`<dl>${when(() => true, () => html`<dt>a</dt><dd>b</dd>`)}</dl>`).toThrow(
+    'amo: each() render must return one element',
+  );
+  expect(() => html`<p>${when(() => true, () => /** @type {*} */ ('text'))}</p>`).toThrow(
+    'amo: array holes take non-fragment nodes only',
+  );
+});
+
+test('when: a kept branch still hears what it reads — a flipping write may reach its hole once more', () => {
+  // The contract, pinned. The branch reads `b`; the condition reads `a` and
+  // `b`. After the condition alone re-ran (a write to `a`), the branch's hole
+  // is ahead of it in b's subscribers — so the write that flips the condition
+  // runs that hole first, with the flipping value, and only then is the branch
+  // disposed. Hence the advice to read defensively inside a branch.
+  const a = signal(1);
+  const b = signal(1);
+  /** @type {number[]} */
+  const seen = [];
+  const el = /** @type {Element} */ (
+    html`<p>${when(
+      () => a.value && b.value,
+      () => html`<b>${() => (seen.push(b.value), b.value)}</b>`,
+    )}</p>`
+  );
+  a.value = 2;
+  flushSync();
+  b.value = 0;
+  flushSync();
+  expect(el.innerHTML).toBe('');
+  expect(seen).toEqual([1, 0]);
+  b.value = 5; // and never again: the branch is gone
+  a.value = 0;
+  flushSync();
+  expect(seen).toEqual([1, 0]);
 });
 
 test('static array hole inserts once', () => {
