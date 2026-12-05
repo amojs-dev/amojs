@@ -106,7 +106,9 @@ html`<p>${() => (unread.value > 0 ? html`<b>${unread} unread</b>` : 'all read')}
 ```
 
 It builds its template again each time it runs — whenever `unread` is written,
-also when the answer stays the same. `when` keeps the node instead:
+also when the answer stays the same. `when(test, then, otherwise?)` keeps the
+node instead: `test` is read for its truthiness, `then` and `otherwise` each
+return one element, and the result goes in a hole like any function:
 
 ```js
 import { when } from '@amojs.dev/core';
