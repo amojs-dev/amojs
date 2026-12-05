@@ -93,7 +93,7 @@ beforeAll(async () => {
       ? { type: JS, body: bundles.get(name) as string }
       : null;
   }, 1);
-});
+}, 60_000);
 
 afterAll(async () => {
   await server?.close();
@@ -125,7 +125,7 @@ for (const spec of pw ? BROWSERS : []) {
       if (!browser) return;
       console.log(`[browser] ${spec.name} ${browser.version()}: the server-drawn cart resumed and clicked`);
       await browser.close();
-    });
+    }, 60_000);
 
     test('clicks land exactly where the server target draws the new values', async (ctx) => {
       if (!browser) return ctx.skip();

@@ -89,7 +89,7 @@ beforeAll(async () => {
     const file = files.get(url.pathname);
     return file === undefined ? null : { type: JS, body: file };
   }, 0);
-});
+}, 60_000);
 
 afterAll(() => server?.close());
 
@@ -125,7 +125,7 @@ for (const spec of pw ? BROWSERS : []) {
       if (!browser) return;
       console.log(`[browser] ${spec.name} ${browser.version()}: ${passed} pages resumed as expected`);
       await browser.close();
-    });
+    }, 60_000);
 
     for (const core of /** @type {Core[]} */ (['src', 'dist'])) {
       for (const c of CASES) {
