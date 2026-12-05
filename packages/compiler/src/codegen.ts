@@ -20,7 +20,7 @@ import MagicString from 'magic-string';
 import type { SourceMap } from 'magic-string';
 import { detectTemplates, walk } from './detect.js';
 import type { AnyNode } from './detect.js';
-import { parseTemplate, TemplateError } from './template.js';
+import { checkListMember, parseTemplate, TemplateError } from './template.js';
 import type { TemplateIR } from './ir.js';
 import { generateServer, SSR_PREAMBLE } from './codegen-ssr.js';
 
@@ -109,6 +109,7 @@ export function compile(source: string, opts: CompileOptions = {}): CompileResul
 
   for (const { t, id } of ordered) {
     const ir = parseTemplate(t.strings, { svg: t.svg });
+    if (t.inList) checkListMember(ir); // before either backend: one rule, one message
     // the CURRENT text of each hole — an inner template compiled a moment ago is already in it
     const exprs = t.expressions.map((e) => s.slice(e.start, e.end));
     let expr: string;

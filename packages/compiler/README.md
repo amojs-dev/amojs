@@ -75,7 +75,9 @@ for (const d of diagnose(source)) {   // one diagnostic per broken template
 `diagnose` finds templates with acorn, which reads JavaScript only. A consumer
 that locates templates by other means — an editor scanning a TypeScript file —
 hands each one to `diagnoseTemplate(source, { strings, quasis })` and gets the
-same verdict from the same parser.
+same verdict from the same parser. A template written as a member of an array
+hole (`` ${[html`…`]} ``) is passed with `inList: true`, so the list rule — one
+root element per member — is judged as the build judges it.
 
 This is a narrow entry point with no filesystem access, so an editor extension
 can bundle it without pulling `build`/`eject` in. It is what

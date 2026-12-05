@@ -85,17 +85,20 @@ function isNodeish(v) {
 /**
  * The node list a value renders to. A DocumentFragment melts into its
  * children on insertion, so capture them up front; anything else must be a
- * plain node (a fragment nested in an array has no stable identity).
+ * plain node (a fragment nested in an array has no stable identity). A
+ * null/undefined/false member renders nothing — what it renders as a lone
+ * child — so `cond && html\`…\`` works inside a list too.
  * @param {Node | *[]} v
  * @returns {Node[]}
  */
 function toNodes(v) {
   if (v instanceof Node) return v.nodeType === 11 ? [...v.childNodes] : [v];
-  return v.map((n) => {
+  return v.filter((n) => {
+    if (n == null || n === false) return; // nothing, as for a lone child
     if (!(n instanceof Node) || n.nodeType === 11) {
       throw new Error('amo: array holes take non-fragment nodes only');
     }
-    return n;
+    return 1;
   });
 }
 

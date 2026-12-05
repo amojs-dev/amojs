@@ -50,6 +50,29 @@ test('static array hole inserts once', () => {
   expect(el.innerHTML).toBe('<li>a</li><li>b</li>');
 });
 
+test('array hole: null, undefined and false members render nothing, as a lone child does', () => {
+  const on = signal(false);
+  const el = /** @type {Element} */ (
+    html`<ul>${() => [html`<li>a</li>`, null, on.value && html`<li>b</li>`, undefined]}</ul>`
+  );
+  expect(el.innerHTML).toBe('<li>a</li>');
+  on.value = true;
+  flushSync();
+  expect(el.innerHTML).toBe('<li>a</li><li>b</li>');
+  // a constant array takes the same members
+  const fixed = /** @type {Element} */ (html`<ul>${[null, html`<li>c</li>`, false]}</ul>`);
+  expect(fixed.innerHTML).toBe('<li>c</li>');
+});
+
+test('array hole: text, and a member with more than one root, still throw', () => {
+  const words = 'amo: array holes take non-fragment nodes only';
+  expect(() => html`<ul>${[html`<li>a</li>`, '']}</ul>`).toThrow(words);
+  expect(() => html`<ul>${[0]}</ul>`).toThrow(words);
+  expect(() => html`<dl>${[html`<dt>a</dt><dd>b</dd>`]}</dl>`).toThrow(words);
+  // a hole at root level makes a fragment too — it has no single node to move
+  expect(() => html`<ul>${[html`${'x'}<li>a</li>`]}</ul>`).toThrow(words);
+});
+
 test('each: renders, appends, removes, clears', () => {
   const items = signal([1, 2, 3]);
   const el = /** @type {Element} */ (

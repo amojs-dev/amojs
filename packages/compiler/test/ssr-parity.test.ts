@@ -246,6 +246,73 @@ export default () => html\`<ul>\${['plain text']}</ul>\`;
   expect(serverErr).toBe(rawErr);
 });
 
+test('parity: null, undefined and false members of an array render nothing', async () => {
+  const { html } = await parity(`
+import { html, signal } from '@amojs.dev/core';
+const on = signal(false);
+const items = ['a', null, 'c'];
+export default () => html\`<ul>\${[html\`<li>first</li>\`, null, undefined, false]}\${() => items.map((it) => it && html\`<li>\${it}</li>\`)}\${() => [on.value && html\`<li>off</li>\`]}</ul>\`;
+`);
+  expect(html).toBe('<ul><li>first</li><li>a</li><li>c</li></ul>');
+});
+
+/** what each mode throws for the same module — the words must be the same */
+async function bothThrow(src: string): Promise<[string, string]> {
+  const rawMod = await load(src);
+  const serverMod = await load(compileModule(src, { target: 'server' }));
+  const said = (run: () => unknown): string => {
+    try {
+      run();
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return '';
+  };
+  return [said(rawMod.default), said(serverMod.default)];
+}
+
+test('parity: an array member with more than one root throws the same words', async () => {
+  // not written out in the array, so only the run can tell — on BOTH sides:
+  // the server used to draw this and the browser threw
+  const [raw, server] = await bothThrow(`
+import { html } from '@amojs.dev/core';
+const Pair = (t) => html\`<dt>\${t}</dt><dd>\${t}</dd>\`;
+export default () => html\`<dl>\${['a', 'b'].map(Pair)}</dl>\`;
+`);
+  expect(raw).toBe('amo: array holes take non-fragment nodes only');
+  expect(server).toBe(raw);
+});
+
+test('parity: a member with a hole or text at root level is a fragment on both sides', async () => {
+  for (const member of ['${t}<li>x</li>', 'just ${t}', '<li>a</li> and <li>${t}</li>']) {
+    const [raw, server] = await bothThrow(`
+import { html } from '@amojs.dev/core';
+const Row = (t) => html\`${member}\`;
+export default () => html\`<ul>\${[1].map(Row)}</ul>\`;
+`);
+    expect(raw, member).toBe('amo: array holes take non-fragment nodes only');
+    expect(server, member).toBe(raw);
+  }
+});
+
+test('parity: each() refuses a row with more than one root in the same words', async () => {
+  const [raw, server] = await bothThrow(`
+import { html, each } from '@amojs.dev/core';
+export default () => html\`<dl>\${each(() => ['a'], (k) => k, (k) => html\`<dt>\${k}</dt><dd>\${k}</dd>\`)}</dl>\`;
+`);
+  expect(raw).toBe('amo: each() render must return one element');
+  expect(server).toBe(raw);
+});
+
+test('parity: a fragment is still fine as a lone child — only a LIST needs single nodes', async () => {
+  const { html } = await parity(`
+import { html } from '@amojs.dev/core';
+const Pair = (t) => html\`<dt>\${t}</dt><dd>\${t}</dd>\`;
+export default () => html\`<dl>\${Pair('a')}\${() => Pair('b')}</dl>\`;
+`);
+  expect(html).toBe('<dl><dt>a</dt><dd>a</dd><dt>b</dt><dd>b</dd></dl>');
+});
+
 test('parity: ref holes vanish on the server — no attribute, no call', async () => {
   const { html } = await parity(`
 import { html, signal } from '@amojs.dev/core';

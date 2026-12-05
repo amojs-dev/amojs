@@ -34,6 +34,12 @@ export interface DetectedTemplate {
   quasis: { start: number; end: number }[];
   /** written with the `svg` tag — parsed in the SVG namespace */
   svg: boolean;
+  /**
+   * Written out as a member of an array literal that is a hole's value —
+   * `${[html\`…\`]}`, or `${() => [html\`…\`]}`. Such a member must have one
+   * root element, and here its shape is known before anything runs.
+   */
+  inList: boolean;
 }
 
 /**
@@ -60,14 +66,24 @@ export function detectTemplates(source: string): DetectedTemplate[] {
   if (tags.size === 0) return [];
 
   const found: DetectedTemplate[] = [];
+  /** start offsets of the tagged templates written as members of an array hole */
+  const members = new Set<number>();
   walk(ast, (node) => {
     if (node.type !== 'TaggedTemplateExpression') return;
     const tag = node.tag as { type: string; name?: string };
     if (tag.type !== 'Identifier' || !tags.has(tag.name ?? '')) return;
     const quasi = node.quasi as {
       quasis: { start: number; end: number; value: { cooked?: string; raw: string } }[];
-      expressions: { start: number; end: number }[];
+      expressions: AnyNode[];
     };
+    // the walk is outside-in, so a member is marked before it is visited
+    for (const e of quasi.expressions) {
+      const list = e.type === 'ArrowFunctionExpression' ? (e.body as AnyNode) : e;
+      if (list.type !== 'ArrayExpression') continue;
+      for (const el of list.elements as (AnyNode | null)[]) {
+        if (el && el.type === 'TaggedTemplateExpression') members.add(el.start);
+      }
+    }
     found.push({
       tag: tag.name ?? '',
       start: node.start,
@@ -76,6 +92,7 @@ export function detectTemplates(source: string): DetectedTemplate[] {
       expressions: quasi.expressions.map((e) => ({ start: e.start, end: e.end })),
       quasis: quasi.quasis.map((q) => ({ start: q.start, end: q.end })),
       svg: tags.get(tag.name ?? '') === true,
+      inList: members.has(node.start),
     });
   });
   return found;

@@ -61,3 +61,39 @@ test('only used helpers are imported', () => {
   expect(out).not.toContain('_$child');
   expect(out).not.toContain('_$attr');
 });
+
+/* ---------------- the list rule, where a member is written out ---------------- */
+
+const CORE = "import { html } from '@amojs.dev/core';\n";
+const LIST_RULE =
+  'amo compiler: array holes take non-fragment nodes only — a member of a list needs exactly one root element (template part 0)';
+
+test('a list member written with more than one root is refused at compile time, for both targets', () => {
+  const src = CORE + 'export const el = html`<dl>${[html`<dt>a</dt><dd>b</dd>`]}</dl>`;';
+  expect(() => compileModule(src)).toThrow(LIST_RULE);
+  expect(() => compileModule(src, { target: 'server' })).toThrow(LIST_RULE);
+});
+
+test('the refusal reads the member\'s shape: a hole or text at root level is a fragment too', () => {
+  for (const member of ['${x}<li>a</li>', 'text', '<li>a</li> <li>b</li>', '']) {
+    const src = CORE + 'export const el = (x) => html`<ul>${[html`' + member + '`]}</ul>`;';
+    expect(() => compileModule(src), member).toThrow(LIST_RULE);
+  }
+  // an array a function hole hands back is the same list
+  const fn = CORE + 'export const el = html`<ul>${() => [html`<li>a</li><li>b</li>`]}</ul>`;';
+  expect(() => compileModule(fn, { target: 'server' })).toThrow(LIST_RULE);
+});
+
+test('one root element is a legal member — whitespace around it does not count', () => {
+  const src = CORE + 'export const el = html`<ul>${[html`<li>a</li>`, html`\n  <li>${1}</li>\n`, null]}</ul>`;';
+  expect(() => compileModule(src)).not.toThrow();
+  expect(() => compileModule(src, { target: 'server' })).not.toThrow();
+});
+
+test('a fragment that is NOT a list member compiles as ever', () => {
+  const src = CORE + 'export const el = html`<dl>${html`<dt>a</dt><dd>b</dd>`}</dl>`;';
+  expect(() => compileModule(src)).not.toThrow();
+  const server = compileModule(src, { target: 'server' });
+  expect(server).toContain('_$f("<dt>a</dt><dd>b</dd>")'); // says it is a fragment…
+  expect(server).toContain('_$h("<dl>" + '); // …and a single root says nothing new
+});

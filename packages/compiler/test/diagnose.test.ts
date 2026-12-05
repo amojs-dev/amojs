@@ -164,3 +164,16 @@ test('diagnoseTemplate returns undefined for a legal template', () => {
   };
   expect(diagnoseTemplate(src, found)).toBeUndefined();
 });
+
+test('a list member written with more than one root is underlined where it starts', () => {
+  const src = `${IMPORT}const el = html\`<dl>\${[html\`<dt>a</dt><dd>b</dd>\`]}</dl>\`;`;
+  expect(marked(src)).toEqual([
+    {
+      message: 'array holes take non-fragment nodes only — a member of a list needs exactly one root element',
+      text: '<dt>',
+      exact: true,
+    },
+  ]);
+  // the same template as a lone child is nobody's error
+  expect(diagnose(`${IMPORT}const el = html\`<dl>\${html\`<dt>a</dt><dd>b</dd>\`}</dl>\`;`)).toEqual([]);
+});

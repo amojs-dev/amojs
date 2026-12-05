@@ -243,7 +243,10 @@ vector anyway:
 ```
 
 Server-side notes, stated rather than hidden: render lists with `.map()`
-(`each()` is client-side keyed reconciliation); `ref` holes are skipped (no
+(`each()` is client-side keyed reconciliation), and a list's members follow the
+browser's rule — each is one element, `null`/`undefined`/`false` render
+nothing, and a member with several roots throws here too, rather than drawing
+what the browser would refuse; `ref` holes are skipped (no
 element exists to hand over); a `value` hole on `<textarea>` renders as its
 content; `value` on `<select>` is a build error — put `selected=${…}` on the
 matching `<option>` instead.
